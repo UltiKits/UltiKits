@@ -30,7 +30,7 @@ class UltiKitsServerIT {
         assertThat(server.console("kits reload")).containsAnyOf("Reloaded 1 kits", "已重新加载 1 个礼包");
         assertThat(server.console("kits")).containsAnyOf("This command can only be performed in GAME!", "只有游戏内可以执行这个指令！");
         assertThat(server.console("kitspaperprobe")).isEqualTo("KitsProbe scheduled");
-        String log = awaitConsoleProbe(server);
+        String log = awaitProbe(server, "end " + PLAYER_COMMANDS.getLast());
         for (String command : PLAYER_COMMANDS) {
             int begin = log.indexOf(PROBE + "begin " + command);
             int end = log.indexOf(PROBE + "end " + command);
@@ -40,20 +40,32 @@ class UltiKitsServerIT {
                     .containsAnyOf("Unknown command, please enter /kits help for help", "未知指令，请使用/kits help获取帮助")
                     .contains("=== UltiKits ===", "/kits claim <name>");
         }
-        assertThat(server.directory().resolve("plugins/UltiTools/pluginConfig/UltiTools-Kits/kits/console-test.yml"))
-                .doesNotExist();
+        var kitsDirectory = server.directory().resolve("plugins/UltiTools/pluginConfig/UltiTools-Kits/kits");
+        assertThat(kitsDirectory.resolve("console-test.yml")).doesNotExist();
+
+        byte[] fixture;
+        try (var input = getClass().getResourceAsStream("/legacy/storageprobe.yml")) {
+            assertThat(input).isNotNull();
+            fixture = input.readAllBytes();
+        }
+        var installed = kitsDirectory.resolve("storageprobe.yml");
+        Files.write(installed, fixture);
+        assertThat(server.console("kitspaperprobe storage")).isEqualTo("KitsProbe storage scheduled");
+        awaitProbe(server, "legacy storage verified");
+        assertThat(Files.readAllBytes(installed)).isEqualTo(fixture);
         server.assertNoErrors();
     }
 
-    private static String awaitConsoleProbe(RealServer server) throws IOException, InterruptedException {
+    private static String awaitProbe(RealServer server, String marker) throws IOException, InterruptedException {
         long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
         do {
             String log = Files.readString(server.consoleLog());
-            if (log.contains(PROBE + "end " + PLAYER_COMMANDS.getLast())) {
+            if (log.contains(PROBE + marker)) {
                 return log;
             }
             Thread.sleep(50);
         } while (System.nanoTime() < deadline);
-        throw new AssertionError("No completion for the native console probe; see " + server.consoleLog());
+        server.assertNoErrors();
+        throw new AssertionError("Probe did not log " + marker + "; see " + server.consoleLog());
     }
 }

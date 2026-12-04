@@ -45,6 +45,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Two editors of one kit cannot both keep the same pre-filled items by saving in succession. The first save wins; an out-of-date editor closes without writing, takes back the withdrawn pre-fill, and returns the administrator's own deposits. The editor also prevents dropping pre-filled items that it must still be able to reclaim on cancellation.
 - 同一礼包的两个编辑窗口不能先后保存并各自保留同一份预填物。先保存者成功；过期页面不写文件，关闭时归还玩家投入并收回取出的预填物。编辑器也会拒绝丢掉取消时必须收回的预填物。
+- Closing an unchanged editor no longer mistakes the player's own matching stack for borrowed pre-fill if the inventory close listener is unavailable. / 即使库存关闭监听器未收到事件，关闭未更改的编辑器也不会误收玩家自己的同类物品。
+
+### Known Limitations / 已知限制
+
+- Unloading UltiKits before the tick after a successful claim cancels any pending reward commands. It does not undo the claim record, payment, or item delivery. / 领取成功后的下一刻之前卸载 UltiKits，会取消尚未执行的奖励命令，不回滚领取记录、扣款或物品发放。
 
 ### Editor Gestures: API 6.4.0 → 7.1.0 / 编辑器手势变化
 

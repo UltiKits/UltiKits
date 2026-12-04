@@ -19,6 +19,7 @@ import com.ultikits.ultitools.ui.Ack;
 import com.ultikits.ultitools.ui.BindingMode;
 import com.ultikits.ultitools.ui.ContainerSpec;
 import com.ultikits.ultitools.ui.ContainerSnapshot;
+import com.ultikits.ultitools.ui.ContainerState;
 import com.ultikits.ultitools.ui.Disposition;
 import com.ultikits.ultitools.ui.GridSession;
 import com.ultikits.ultitools.ui.SlotContainer;
@@ -53,6 +54,7 @@ public class KitEditorGui extends DeclarativeGui {
     private final SlotContainer container;
     private final EditorCustody custody;
     private InventoryView editingView;
+    private List<ItemStack> lastContents;
     private List<ItemStack> escrow;
 
     public KitEditorGui(UiService ui, Scheduler scheduler, Messages messages, Player player,
@@ -68,6 +70,7 @@ public class KitEditorGui extends DeclarativeGui {
                 .disposition(Disposition.COMMIT).store(this::acceptEscrow)
                 .undelivered((playerId, items) -> { throw new IllegalStateException("Editor escrow must not refund through the framework"); })
                 .onChange(change -> trackChanges()).build());
+        lastContents = container.contents();
         custody = new EditorCustody(baseline, this::contents);
     }
 
@@ -121,6 +124,7 @@ public class KitEditorGui extends DeclarativeGui {
     }
 
     private void trackChanges() {
+        lastContents = container.contents();
         if (editingView == null) {
             editingView = viewer().getOpenInventory();
             guard.track(editingView, custody);
@@ -133,7 +137,10 @@ public class KitEditorGui extends DeclarativeGui {
     }
 
     private List<ItemStack> contents() {
-        return escrow == null ? container.contents() : escrow;
+        if (escrow != null) {
+            return escrow;
+        }
+        return container.state() == ContainerState.ENDED ? lastContents : container.contents();
     }
 
     private void save(GridSession session) {

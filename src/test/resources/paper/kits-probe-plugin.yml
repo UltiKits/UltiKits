@@ -5,4 +5,4 @@ api-version: '26.3'
 depend: [UltiTools]
 commands:
   kitspaperprobe:
-    description: Verify player-only command refusals using Paper's native console sender
+    description: Verify native console command refusals and legacy kit readback

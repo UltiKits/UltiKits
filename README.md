@@ -81,6 +81,11 @@ items: "" # Base64 serialized - managed via /kits create or /kits edit
 
 ## Known limitations / 已知限制
 
+Reward commands run one tick after a successful claim. Unloading UltiKits before that tick cancels pending
+reward commands; the claim record, payment, and items already delivered are not rolled back.
+
+礼包领取成功后一刻才运行奖励命令。在此之前卸载 UltiKits 会取消尚未运行的命令；已写入的领取记录、扣款和已发物品不会回滚。
+
 On supported filesystems, explicit `/kits create` and editor Save actions use `CrashSafeYamlFiles`. A new kit is
 published as a complete file with permissions `0600` (only its owner can read/write it); an edit changes only `items`,
 preserving all unrelated bytes, the existing nine POSIX permission bits, owner and group. A semantic no-op does not

@@ -54,6 +54,7 @@ public class EditorInventoryGuard implements Listener {
                 }
             }
             default -> {
+                // Defensive: Paper's native creative packets use the player's inventory view, not this editor.
                 if (event instanceof InventoryCreativeEvent creative && event.getRawSlot() >= view.getTopInventory().getSize()) {
                     ItemStack previous = event.getCurrentItem();
                     ItemStack replacement = creative.getCursor();
