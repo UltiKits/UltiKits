@@ -20,6 +20,8 @@ import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.ServerMock;
 
+import java.util.Arrays;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @UltiToolsTest(UltiKits.class)
@@ -63,6 +65,10 @@ class KitEditorCloseFallbackTest {
 
         assertThat(session.isOpen()).isFalse();
         assertThat(player.getInventory().getItem(0)).isEqualTo(emeralds);
+        assertThat(Arrays.stream(player.getInventory().getContents())
+                .filter(item -> item != null && item.getType() == Material.GOLDEN_APPLE).toList())
+                .as("fallback settlement must not refund apples already taken from the editor")
+                .isEmpty();
         assertThat(player.getWorld().getEntitiesByClass(Item.class)).isEmpty();
     }
 }
