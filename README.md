@@ -1,17 +1,17 @@
 # UltiKits - 礼包模块 / Kit System Module
 
-[![UltiTools-API](https://img.shields.io/badge/UltiTools--API-6.4.0%2B-blue)](https://github.com/UltiKits/UltiTools-Reborn)
+[![UltiTools-API](https://img.shields.io/badge/UltiTools--API-7.1.0%2B-blue)](https://github.com/UltiKits/UltiTools-Reborn)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
 A standalone kit/gift package module for UltiTools-API. Create, manage, and distribute item kits to players with economy integration, cooldowns, permissions, and GUI browsing.
 
 UltiTools-API 的独立礼包模块。支持创建、管理和分发物品礼包，集成经济系统、冷却时间、权限控制和 GUI 浏览。
 
-**Requires UltiTools-API 6.4.0 or later** (the module declares `api-version: 640`; an older framework refuses to load it). / 需要 UltiTools-API 6.4.0 或更高版本（本模块声明 `api-version: 640`，更早的框架会拒绝加载它）。
+**Requires Paper 26.3, Java 25 and UltiTools-API 7.1.0 or later** (`api-version: 710`). / 需要 Paper 26.3、Java 25 和 UltiTools-API 7.1.0 或更高版本（`api-version: 710`）。
 
-Upgrade UltiTools to 6.4.0 or later before replacing this module's JAR.
+Before upgrading, back up `kits/` and claim data. Do not rely on old servers reading items saved on Paper 26.3; restore the pre-upgrade backup if you roll back. Configured kit titles and lore still accept `&` colour codes. For customized translations, find the old text in [the migration table](docs/migration-6x-to-7x.md), then copy the translated value to `plugins/UltiTools/pluginConfig/UltiTools-Kits/messages/<locale>.yml` using its new key and MiniMessage syntax. Neither the old `lang/` entries nor their `%s` arguments are migrated automatically.
 
-更换本模块 JAR 前，请先将 UltiTools 升级到 6.4.0 或更高版本。
+升级前备份 `kits/` 和领取记录。不要依赖旧 6.x 服务器读取 Paper 26.3 保存的物品；回滚时请用升级前的备份。礼包标题和说明仍接受 `&` 颜色码。若修改过旧翻译，在[迁移对照表](docs/migration-6x-to-7x.md)中找到旧原句，将对应的新键和值放入 `plugins/UltiTools/pluginConfig/UltiTools-Kits/messages/<locale>.yml`，值改用 MiniMessage。旧 `lang/` 条目和其中的 `%s` 不会自动转换。
 
 ## Features / 功能
 
@@ -140,7 +140,7 @@ shipped resource's comments; it is not an explicit operator action and does not 
 ## Soft Dependencies / 可选依赖
 
 - **Vault** - Economy integration for kit pricing
-- **PlaceholderAPI** - Placeholder support in commands
+- **PlaceholderAPI 2.12.3 or later / 或更高版本** — older 2.11.6 does not load on Paper 26.3 / 旧版 2.11.6 无法在 Paper 26.3 上加载
 
 ## UltiTools-API Features Used
 
@@ -151,5 +151,5 @@ shipped resource's comments; it is not an explicit operator action and does not 
 - `BaseDataEntity` + `@Table` / `@Column` ORM
 - Query DSL (`operator.query().where("x").eq(y).list()`)
 - `DataOperator<T>` for claim persistence
-- `UltiToolsPlugin.i18n()` for translations
-- obliviate-invs GUI framework
+- `Messages` with per-recipient translations
+- `UiService` and `DeclarativeGui` for the browser and editable chest

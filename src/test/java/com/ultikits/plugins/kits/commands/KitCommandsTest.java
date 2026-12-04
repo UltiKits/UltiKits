@@ -4,15 +4,24 @@ import com.ultikits.plugins.kits.i18n.CatalogueText;
 import com.ultikits.plugins.kits.config.KitsConfig;
 import com.ultikits.plugins.kits.model.KitDefinition;
 import com.ultikits.plugins.kits.service.KitService;
-import com.ultikits.ultitools.abstracts.UltiToolsPlugin;
+import com.ultikits.plugins.kits.UltiKits;
+import com.ultikits.ultitools.annotations.Autowired;
+import com.ultikits.ultitools.testkit.UltiToolsTest;
+import com.ultikits.ultitools.testkit.beans.BeanOverrides;
+import com.ultikits.ultitools.testkit.beans.ConfigureTestBeans;
+import com.ultikits.ultitools.testkit.text.MessageAssertions;
+import com.ultikits.ultitools.text.Messages;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.command.ConsoleCommandSenderMock;
+import org.mockbukkit.mockbukkit.command.MessageTarget;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.*;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.lang.reflect.Method;
 import java.util.*;
@@ -23,41 +32,58 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 @DisplayName("KitCommands")
-@ExtendWith(MockitoExtension.class)
+@UltiToolsTest(UltiKits.class)
 class KitCommandsTest {
 
-    @Mock
-    private UltiToolsPlugin plugin;
-
-    @Mock
+    @Autowired
     private KitService kitService;
-
-    @Mock
-    private Player player;
-
-    @Mock
-    private CommandSender consoleSender;
-
+    @Autowired
     private KitsConfig config;
-
+    @Autowired
     private KitCommands kitCommands;
+    @Autowired
+    private Messages messages;
+    private PlayerMock player;
+    private ConsoleCommandSenderMock consoleSender;
+    private JavaPlugin framework;
 
-    @BeforeEach
-    void setUp() {
-        lenient().when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer("zh"));
-        config = new KitsConfig("config/config.yml");
-        kitCommands = new KitCommands(plugin, kitService, config);
+    @ConfigureTestBeans
+    static void serviceResults(BeanOverrides beans) {
+        beans.replace(UltiKits.class, KitService.class, mock(KitService.class));
     }
 
-    /**
-     * Asserts the sender was told, in a message of its own, that the kit system is switched off.
-     * The stub above answers {@code i18n} from the real zh catalogue, so this is the text a player
-     * on a {@code language: zh} server reads.
-     */
-    private void assertRefusedAsDisabled(CommandSender sender) {
-        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-        verify(sender).sendMessage(captor.capture());
-        assertThat(captor.getValue()).contains("礼包系统当前已关闭");
+    @BeforeEach
+    void setUp(ServerMock server) {
+        reset(kitService);
+        config.setEnabled(true);
+        framework = (JavaPlugin) server.getPluginManager().getPlugin("UltiTools");
+        language("zh");
+        player = server.addPlayer();
+        consoleSender = new ConsoleCommandSenderMock();
+    }
+
+    private void language(String code) {
+        framework.getConfig().set("language", code);
+        framework.getConfig().set("fallback-language", code);
+    }
+
+    private void assertRefusedAsDisabled(MessageTarget sender) {
+        if (sender instanceof PlayerMock viewer) {
+            new MessageAssertions(messages).assertMessage(viewer, messages.key("kits.disabled"));
+        } else {
+            assertThat(sender.nextComponentMessage())
+                    .isEqualTo(messages.render(messages.key("kits.disabled"), consoleSender));
+        }
+        assertThat(sender.nextComponentMessage()).isNull();
+    }
+
+    private static List<String> replies(MessageTarget sender) {
+        List<String> replies = new ArrayList<>();
+        Component message;
+        while ((message = sender.nextComponentMessage()) != null) {
+            replies.add(LegacyComponentSerializer.legacySection().serialize(message));
+        }
+        return replies;
     }
 
     private KitDefinition createKit(String name, String displayName, double price, int level) {
@@ -80,9 +106,9 @@ class KitCommandsTest {
 
             kitCommands.onClaim(player, "starter");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("成功领取礼包").contains("starter");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("成功领取礼包").contains("starter");
         }
 
         @Test
@@ -92,9 +118,9 @@ class KitCommandsTest {
 
             kitCommands.onClaim(player, "missing");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("不存在").contains("missing");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("不存在").contains("missing");
         }
 
         @Test
@@ -104,9 +130,9 @@ class KitCommandsTest {
 
             kitCommands.onClaim(player, "vip");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("没有权限");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("没有权限");
         }
 
         @Test
@@ -118,9 +144,9 @@ class KitCommandsTest {
 
             kitCommands.onClaim(player, "elite");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("等级不足").contains("30");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("等级不足").contains("30");
         }
 
         @Test
@@ -131,9 +157,9 @@ class KitCommandsTest {
 
             kitCommands.onClaim(player, "gone");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("等级不足").contains("0");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("等级不足").contains("0");
         }
 
         @Test
@@ -145,9 +171,9 @@ class KitCommandsTest {
 
             kitCommands.onClaim(player, "premium");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("余额不足").contains("500");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("余额不足").contains("500");
         }
 
         @Test
@@ -158,9 +184,9 @@ class KitCommandsTest {
 
             kitCommands.onClaim(player, "gone");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("余额不足").contains("?");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("余额不足").contains("?");
         }
 
         @Test
@@ -170,9 +196,9 @@ class KitCommandsTest {
 
             kitCommands.onClaim(player, "premium");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue())
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst())
                     .isEqualTo(ChatColor.RED + CatalogueText.text("zh", "kits.claim.economy_unavailable"));
         }
 
@@ -183,9 +209,9 @@ class KitCommandsTest {
 
             kitCommands.onClaim(player, "one-time");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("已经领取过");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("已经领取过");
         }
 
         @Test
@@ -195,13 +221,13 @@ class KitCommandsTest {
             when(kitService.claimKit(player, "daily")).thenReturn(KitService.ClaimResult.ON_COOLDOWN);
             when(kitService.getKit("daily")).thenReturn(kit);
             when(kitService.getRemainingCooldown(player, kit)).thenReturn(3600000L);
-            when(kitService.formatCooldown(3600000L)).thenReturn("1h 0m");
+            when(kitService.formatCooldown(3600000L, player)).thenReturn(Component.text("1h 0m"));
 
             kitCommands.onClaim(player, "daily");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("冷却中").contains("1h 0m");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("冷却中").contains("1h 0m");
         }
 
         @Test
@@ -211,9 +237,9 @@ class KitCommandsTest {
 
             kitCommands.onClaim(player, "big");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("背包空间不足");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("背包空间不足");
         }
 
         @Test
@@ -223,9 +249,9 @@ class KitCommandsTest {
 
             kitCommands.onClaim(player, "empty");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("礼包内容为空");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("礼包内容为空");
         }
 
         /**
@@ -240,9 +266,9 @@ class KitCommandsTest {
 
             kitCommands.onClaim(player, "paid");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue())
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst())
                     .contains("扣款失败")
                     .doesNotContain("余额不足");
         }
@@ -254,9 +280,9 @@ class KitCommandsTest {
 
             kitCommands.onClaim(player, "vip");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue())
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst())
                     .isEqualTo(ChatColor.RED + CatalogueText.text("zh", "kits.claim.not_recorded"));
         }
 
@@ -267,9 +293,9 @@ class KitCommandsTest {
 
             kitCommands.onClaim(player, "vip");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue())
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst())
                     .isEqualTo(ChatColor.RED + CatalogueText.text("zh", "kits.claim.not_recorded_refund_failed"));
         }
 
@@ -281,16 +307,17 @@ class KitCommandsTest {
         @Test
         @DisplayName("every claim result has a reply of its own")
         void everyResultHasItsOwnReply() {
-            lenient().when(kitService.getKit(anyString())).thenReturn(null);
+            when(kitService.getKit(anyString())).thenReturn(null);
+            when(kitService.formatCooldown(eq(0L), eq(player))).thenReturn(Component.text("可领取"));
             for (KitService.ClaimResult result : KitService.ClaimResult.values()) {
-                reset(player);
+                assertThat(player.nextComponentMessage()).isNull();
                 when(kitService.claimKit(player, "k")).thenReturn(result);
 
                 kitCommands.onClaim(player, "k");
 
-                ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-                verify(player, atLeastOnce()).sendMessage(captor.capture());
-                assertThat(captor.getAllValues()).as(result.name()).isNotEmpty();
+                List<String> received = replies(player);
+                assertThat(received).hasSizeGreaterThanOrEqualTo(1);
+                assertThat(received).as(result.name()).isNotEmpty();
             }
         }
     }
@@ -306,9 +333,9 @@ class KitCommandsTest {
 
             kitCommands.onList(player);
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("没有可用的礼包");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("没有可用的礼包");
         }
 
         @Test
@@ -318,9 +345,9 @@ class KitCommandsTest {
 
             kitCommands.onList(consoleSender);
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(consoleSender).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("没有可用的礼包");
+            List<String> received = replies(consoleSender);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("没有可用的礼包");
         }
 
         @Test
@@ -332,9 +359,9 @@ class KitCommandsTest {
 
             kitCommands.onList(player);
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player, times(3)).sendMessage(captor.capture());
-            List<String> messages = captor.getAllValues();
+            List<String> received = replies(player);
+            assertThat(received).hasSize(3);
+            List<String> messages = received;
             assertThat(messages.get(0)).contains("礼包列表");
             assertThat(messages.get(1)).contains("starter");
             // No economy is registered here, so the price is the plain number (UltiKits/UltiKits#34).
@@ -349,9 +376,9 @@ class KitCommandsTest {
 
             kitCommands.onList(player);
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player, times(2)).sendMessage(captor.capture());
-            List<String> messages = captor.getAllValues();
+            List<String> received = replies(player);
+            assertThat(received).hasSize(2);
+            List<String> messages = received;
             assertThat(messages.get(1)).doesNotContain("$");
         }
 
@@ -364,9 +391,9 @@ class KitCommandsTest {
 
             kitCommands.onList(consoleSender);
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(consoleSender, times(2)).sendMessage(captor.capture());
-            List<String> messages = captor.getAllValues();
+            List<String> received = replies(consoleSender);
+            assertThat(received).hasSize(2);
+            List<String> messages = received;
             assertThat(messages.get(0)).contains("礼包列表");
             assertThat(messages.get(1)).contains("admin");
         }
@@ -379,27 +406,27 @@ class KitCommandsTest {
         @Test
         @DisplayName("no admin permission sends denied message")
         void noPermission() {
-            when(player.hasPermission("ultikits.kits.admin")).thenReturn(false);
+            player.addAttachment(framework, "ultikits.kits.admin", false);
 
             kitCommands.onEdit(player, "starter");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("没有权限");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("没有权限");
             verify(kitService, never()).getKit(anyString());
         }
 
         @Test
         @DisplayName("nonexistent kit sends not found message")
         void kitNotFound() {
-            when(player.hasPermission("ultikits.kits.admin")).thenReturn(true);
+            player.addAttachment(framework, "ultikits.kits.admin", true);
             when(kitService.getKit("missing")).thenReturn(null);
 
             kitCommands.onEdit(player, "missing");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("不存在").contains("missing");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("不存在").contains("missing");
         }
 
         /**
@@ -409,20 +436,21 @@ class KitCommandsTest {
         @Test
         @DisplayName("a kit more than one file defines is not opened for editing, and the files are named")
         void fileConflictIsNotOpened() {
-            when(player.hasPermission("ultikits.kits.admin")).thenReturn(true);
+            player.addAttachment(framework, "ultikits.kits.admin", true);
             KitDefinition kit = new KitDefinition();
             kit.setName("vip");
             when(kitService.getKit("vip")).thenReturn(kit);
             when(kitService.conflictingFiles("vip")).thenReturn(Arrays.asList("VIP.yml", "vip.yml"));
 
+            var before = player.getOpenInventory();
             kitCommands.onEdit(player, "vip");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue())
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst())
                     .isEqualTo(ChatColor.RED + String.format(
                             CatalogueText.text("zh", "kits.conflict.not_changed"), "vip", "VIP.yml, vip.yml"));
-            verify(player, never()).openInventory(any(org.bukkit.inventory.Inventory.class));
+            assertThat(player.getOpenInventory()).isSameAs(before);
         }
     }
 
@@ -433,54 +461,54 @@ class KitCommandsTest {
         @Test
         @DisplayName("no admin permission sends denied message")
         void noPermission() {
-            when(player.hasPermission("ultikits.kits.admin")).thenReturn(false);
+            player.addAttachment(framework, "ultikits.kits.admin", false);
 
             kitCommands.onCreate(player, "newkit");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("没有权限");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("没有权限");
             verify(kitService, never()).createKit(any(), anyString());
         }
 
         @Test
         @DisplayName("SUCCESS sends created message")
         void success() {
-            when(player.hasPermission("ultikits.kits.admin")).thenReturn(true);
+            player.addAttachment(framework, "ultikits.kits.admin", true);
             when(kitService.createKit(player, "newkit")).thenReturn(KitService.CreateResult.SUCCESS);
 
             kitCommands.onCreate(player, "newkit");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("已创建礼包").contains("newkit");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("已创建礼包").contains("newkit");
         }
 
         @Test
         @DisplayName("ALREADY_EXISTS sends exists message")
         void alreadyExists() {
-            when(player.hasPermission("ultikits.kits.admin")).thenReturn(true);
+            player.addAttachment(framework, "ultikits.kits.admin", true);
             when(kitService.createKit(player, "dupe")).thenReturn(KitService.CreateResult.ALREADY_EXISTS);
 
             kitCommands.onCreate(player, "dupe");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("礼包名已存在").contains("dupe");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("礼包名已存在").contains("dupe");
         }
 
         @Test
         @DisplayName("FILE_CONFLICT names the files that already define the name")
         void fileConflictNamesTheFiles() {
-            when(player.hasPermission("ultikits.kits.admin")).thenReturn(true);
+            player.addAttachment(framework, "ultikits.kits.admin", true);
             when(kitService.createKit(player, "vip")).thenReturn(KitService.CreateResult.FILE_CONFLICT);
             when(kitService.conflictingFiles("vip")).thenReturn(Arrays.asList("VIP.yml", "vip.yml"));
 
             kitCommands.onCreate(player, "vip");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue())
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst())
                     .isEqualTo(ChatColor.RED + String.format(
                             CatalogueText.text("zh", "kits.conflict.not_changed"), "vip", "VIP.yml, vip.yml"));
         }
@@ -488,69 +516,69 @@ class KitCommandsTest {
         @Test
         @DisplayName("FILE_EXISTS names the file that already exists")
         void fileExistsNamesTheFile() {
-            when(player.hasPermission("ultikits.kits.admin")).thenReturn(true);
+            player.addAttachment(framework, "ultikits.kits.admin", true);
             when(kitService.createKit(player, "vip")).thenReturn(KitService.CreateResult.FILE_EXISTS);
             when(kitService.kitFileNames("vip")).thenReturn(Collections.singletonList("VIP.yml"));
 
             kitCommands.onCreate(player, "vip");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue())
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst())
                     .isEqualTo(ChatColor.RED + String.format(CatalogueText.text("zh", "kits.create.file_exists"), "vip", "VIP.yml"));
         }
 
         @Test
         @DisplayName("NAME_HAS_PATH says a kit name cannot contain a path")
         void nameHasPathSaysWhy() {
-            when(player.hasPermission("ultikits.kits.admin")).thenReturn(true);
+            player.addAttachment(framework, "ultikits.kits.admin", true);
             when(kitService.createKit(player, "../x")).thenReturn(KitService.CreateResult.NAME_HAS_PATH);
 
             kitCommands.onCreate(player, "../x");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue())
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst())
                     .isEqualTo(ChatColor.RED + String.format(CatalogueText.text("zh", "kits.create.name_has_path"), "../x"));
         }
 
         @Test
         @DisplayName("INVALID_NAME sends invalid name message")
         void invalidName() {
-            when(player.hasPermission("ultikits.kits.admin")).thenReturn(true);
+            player.addAttachment(framework, "ultikits.kits.admin", true);
             when(kitService.createKit(player, "!bad")).thenReturn(KitService.CreateResult.INVALID_NAME);
 
             kitCommands.onCreate(player, "!bad");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("无效的礼包名");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("无效的礼包名");
         }
 
         @Test
         @DisplayName("EMPTY_INVENTORY sends empty inventory message")
         void emptyInventory() {
-            when(player.hasPermission("ultikits.kits.admin")).thenReturn(true);
+            player.addAttachment(framework, "ultikits.kits.admin", true);
             when(kitService.createKit(player, "empty")).thenReturn(KitService.CreateResult.EMPTY_INVENTORY);
 
             kitCommands.onCreate(player, "empty");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("物品栏为空");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("物品栏为空");
         }
 
         @Test
         @DisplayName("ERROR sends generic error message")
         void error() {
-            when(player.hasPermission("ultikits.kits.admin")).thenReturn(true);
+            player.addAttachment(framework, "ultikits.kits.admin", true);
             when(kitService.createKit(player, "broken")).thenReturn(KitService.CreateResult.ERROR);
 
             kitCommands.onCreate(player, "broken");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("创建礼包时发生错误");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("创建礼包时发生错误");
         }
     }
 
@@ -561,53 +589,53 @@ class KitCommandsTest {
         @Test
         @DisplayName("no admin permission sends denied message")
         void noPermission() {
-            when(consoleSender.hasPermission("ultikits.kits.admin")).thenReturn(false);
+            consoleSender.addAttachment(framework, "ultikits.kits.admin", false);
 
             kitCommands.onDelete(consoleSender, "starter");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(consoleSender).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("没有权限");
+            List<String> received = replies(consoleSender);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("没有权限");
             verify(kitService, never()).deleteKit(anyString());
         }
 
         @Test
         @DisplayName("successful delete sends deleted message")
         void successfulDelete() {
-            when(consoleSender.hasPermission("ultikits.kits.admin")).thenReturn(true);
+            consoleSender.addAttachment(framework, "ultikits.kits.admin", true);
             when(kitService.deleteKit("old")).thenReturn(KitService.DeleteResult.DELETED);
 
             kitCommands.onDelete(consoleSender, "old");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(consoleSender).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("已删除礼包").contains("old");
+            List<String> received = replies(consoleSender);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("已删除礼包").contains("old");
         }
 
         @Test
         @DisplayName("nonexistent kit sends not found message")
         void nonexistent() {
-            when(consoleSender.hasPermission("ultikits.kits.admin")).thenReturn(true);
+            consoleSender.addAttachment(framework, "ultikits.kits.admin", true);
             when(kitService.deleteKit("missing")).thenReturn(KitService.DeleteResult.NOT_FOUND);
 
             kitCommands.onDelete(consoleSender, "missing");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(consoleSender).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("不存在").contains("missing");
+            List<String> received = replies(consoleSender);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("不存在").contains("missing");
         }
 
         @Test
         @DisplayName("a kit whose file could not be deleted gets a failure reply, not the deleted message")
         void fileNotDeleted() {
-            when(consoleSender.hasPermission("ultikits.kits.admin")).thenReturn(true);
+            consoleSender.addAttachment(framework, "ultikits.kits.admin", true);
             when(kitService.deleteKit("premium")).thenReturn(KitService.DeleteResult.FILE_NOT_DELETED);
 
             kitCommands.onDelete(consoleSender, "premium");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(consoleSender).sendMessage(captor.capture());
-            assertThat(captor.getValue())
+            List<String> received = replies(consoleSender);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst())
                     .isEqualTo(ChatColor.RED + String.format(
                             CatalogueText.text("zh", "kits.delete.file_not_deleted"), "premium"))
                     .doesNotContain("已删除礼包");
@@ -616,15 +644,15 @@ class KitCommandsTest {
         @Test
         @DisplayName("a kit more than one file defines is not deleted, and the reply names the files")
         void fileConflictNamesTheFiles() {
-            when(consoleSender.hasPermission("ultikits.kits.admin")).thenReturn(true);
+            consoleSender.addAttachment(framework, "ultikits.kits.admin", true);
             when(kitService.deleteKit("vip")).thenReturn(KitService.DeleteResult.FILE_CONFLICT);
             when(kitService.conflictingFiles("vip")).thenReturn(Arrays.asList("VIP.yml", "vip.yml"));
 
             kitCommands.onDelete(consoleSender, "vip");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(consoleSender).sendMessage(captor.capture());
-            assertThat(captor.getValue())
+            List<String> received = replies(consoleSender);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst())
                     .isEqualTo(ChatColor.RED + String.format(
                             CatalogueText.text("zh", "kits.conflict.not_changed"), "vip", "VIP.yml, vip.yml"));
         }
@@ -633,18 +661,18 @@ class KitCommandsTest {
         @DisplayName("each delete outcome has its own reply, in both languages")
         void everyOutcomeHasADistinctReply() {
             for (String code : new String[] {"en", "zh"}) {
-                when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer(code));
+                language(code);
                 Set<String> replies = new HashSet<>();
                 for (KitService.DeleteResult outcome : KitService.DeleteResult.values()) {
-                    reset(consoleSender);
-                    when(consoleSender.hasPermission("ultikits.kits.admin")).thenReturn(true);
+                    assertThat(consoleSender.nextComponentMessage()).isNull();
+                    consoleSender.addAttachment(framework, "ultikits.kits.admin", true);
                     when(kitService.deleteKit("k")).thenReturn(outcome);
 
                     kitCommands.onDelete(consoleSender, "k");
 
-                    ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-                    verify(consoleSender).sendMessage(captor.capture());
-                    replies.add(captor.getValue());
+                    List<String> received = replies(consoleSender);
+                    assertThat(received).hasSize(1);
+                    replies.add(received.getFirst());
                 }
                 assertThat(replies).as("distinct replies under language " + code)
                         .hasSize(KitService.DeleteResult.values().length);
@@ -656,14 +684,14 @@ class KitCommandsTest {
         @Test
         @DisplayName("player can also delete kits with permission")
         void playerDelete() {
-            when(player.hasPermission("ultikits.kits.admin")).thenReturn(true);
+            player.addAttachment(framework, "ultikits.kits.admin", true);
             when(kitService.deleteKit("test")).thenReturn(KitService.DeleteResult.DELETED);
 
             kitCommands.onDelete(player, "test");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("已删除礼包");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("已删除礼包");
         }
     }
 
@@ -674,20 +702,20 @@ class KitCommandsTest {
         @Test
         @DisplayName("no admin permission sends denied message")
         void noPermission() {
-            when(consoleSender.hasPermission("ultikits.kits.admin")).thenReturn(false);
+            consoleSender.addAttachment(framework, "ultikits.kits.admin", false);
 
             kitCommands.onReload(consoleSender);
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(consoleSender).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("没有权限");
+            List<String> received = replies(consoleSender);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("没有权限");
             verify(kitService, never()).reload();
         }
 
         @Test
         @DisplayName("reload sends count message")
         void reloadSendsCount() {
-            when(consoleSender.hasPermission("ultikits.kits.admin")).thenReturn(true);
+            consoleSender.addAttachment(framework, "ultikits.kits.admin", true);
             List<KitDefinition> kits = Arrays.asList(
                     createKit("a", "A", 0, 0),
                     createKit("b", "B", 0, 0),
@@ -697,23 +725,23 @@ class KitCommandsTest {
             kitCommands.onReload(consoleSender);
 
             verify(kitService).reload();
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(consoleSender).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("已重新加载").contains("3");
+            List<String> received = replies(consoleSender);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("已重新加载").contains("3");
         }
 
         @Test
         @DisplayName("player can reload with admin permission")
         void playerReload() {
-            when(player.hasPermission("ultikits.kits.admin")).thenReturn(true);
+            player.addAttachment(framework, "ultikits.kits.admin", true);
             when(kitService.getAllKits()).thenReturn(Collections.emptyList());
 
             kitCommands.onReload(player);
 
             verify(kitService).reload();
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue()).contains("已重新加载").contains("0");
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst()).contains("已重新加载").contains("0");
         }
     }
 
@@ -758,9 +786,9 @@ class KitCommandsTest {
         void helpSendsLines() {
             kitCommands.handleHelp(player);
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player, atLeast(7)).sendMessage(captor.capture());
-            List<String> messages = captor.getAllValues();
+            List<String> received = replies(player);
+            assertThat(received).hasSizeGreaterThanOrEqualTo(7);
+            List<String> messages = received;
             assertThat(messages.get(0)).contains("UltiKits");
             assertThat(messages).anyMatch(m -> m.contains("/kits claim"));
             assertThat(messages).anyMatch(m -> m.contains("/kits list"));
@@ -775,9 +803,9 @@ class KitCommandsTest {
         void helpConsole() {
             kitCommands.handleHelp(consoleSender);
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(consoleSender, atLeast(7)).sendMessage(captor.capture());
-            assertThat(captor.getAllValues()).isNotEmpty();
+            List<String> received = replies(consoleSender);
+            assertThat(received).hasSizeGreaterThanOrEqualTo(7);
+            assertThat(received).isNotEmpty();
         }
     }
 
@@ -846,7 +874,6 @@ class KitCommandsTest {
             kitCommands.onEdit(player, "starter");
 
             verifyNoInteractions(kitService);
-            verify(player, never()).hasPermission(anyString());
             assertRefusedAsDisabled(player);
         }
 
@@ -858,7 +885,6 @@ class KitCommandsTest {
             kitCommands.onCreate(player, "newkit");
 
             verifyNoInteractions(kitService);
-            verify(player, never()).hasPermission(anyString());
             assertRefusedAsDisabled(player);
         }
 
@@ -866,11 +892,12 @@ class KitCommandsTest {
         @DisplayName("disabled refuses a delete from the console before the admin-permission check")
         void disabledRefusesDelete() {
             config.setEnabled(false);
+            consoleSender.addAttachment(framework, "ultikits.kits.admin", false);
+            assertThat(consoleSender.hasPermission("ultikits.kits.admin")).isFalse();
 
             kitCommands.onDelete(consoleSender, "starter");
 
             verifyNoInteractions(kitService);
-            verify(consoleSender, never()).hasPermission(anyString());
             assertRefusedAsDisabled(consoleSender);
         }
 
@@ -878,11 +905,12 @@ class KitCommandsTest {
         @DisplayName("disabled refuses a reload from the console before the admin-permission check")
         void disabledRefusesReload() {
             config.setEnabled(false);
+            consoleSender.addAttachment(framework, "ultikits.kits.admin", false);
+            assertThat(consoleSender.hasPermission("ultikits.kits.admin")).isFalse();
 
             kitCommands.onReload(consoleSender);
 
             verifyNoInteractions(kitService);
-            verify(consoleSender, never()).hasPermission(anyString());
             assertRefusedAsDisabled(consoleSender);
         }
 
@@ -919,10 +947,10 @@ class KitCommandsTest {
         void declaredDefaultStillPrintsHelp() {
             kitCommands.handleHelp(consoleSender);
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(consoleSender, atLeast(2)).sendMessage(captor.capture());
-            assertThat(captor.getAllValues()).anyMatch(line -> line.contains("/kits claim <name>"));
-            assertThat(captor.getAllValues()).noneMatch(line -> line.contains("礼包系统当前已关闭"));
+            List<String> received = replies(consoleSender);
+            assertThat(received).hasSizeGreaterThanOrEqualTo(2);
+            assertThat(received).anyMatch(line -> line.contains("/kits claim <name>"));
+            assertThat(received).noneMatch(line -> line.contains("礼包系统当前已关闭"));
         }
 
         @Test
@@ -936,9 +964,9 @@ class KitCommandsTest {
 
             kitCommands.onClaim(player, "starter");
 
-            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-            verify(player).sendMessage(captor.capture());
-            assertThat(captor.getValue())
+            List<String> received = replies(player);
+            assertThat(received).hasSize(1);
+            assertThat(received.getFirst())
                     .contains("礼包系统当前已关闭");
         }
 

@@ -2,3 +2,6 @@
 # through the language catalogue. One line per literal, three tab-separated fields:
 #   path (relative to the module root) <TAB> the literal exactly as written between its quotes <TAB> reason
 # Every line needs a reason. A line that no longer matches a literal fails the build (UltiKitsCjkLiteralScopeTest).
+src/main/java/com/ultikits/plugins/kits/text/KitMessages.java	&a新手礼包	Recognizes only the stock title from kits/zh/starter.yml in an existing operator file; rendered text comes from Messages.
+src/main/java/com/ultikits/plugins/kits/text/KitMessages.java	&7新手专属礼包	Recognizes the first exact stock lore line from kits/zh/starter.yml without modifying the operator file.
+src/main/java/com/ultikits/plugins/kits/text/KitMessages.java	&7包含基础装备和工具	Recognizes the second exact stock lore line from kits/zh/starter.yml without modifying the operator file.

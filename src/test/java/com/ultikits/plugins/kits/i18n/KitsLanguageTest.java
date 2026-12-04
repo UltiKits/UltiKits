@@ -1,135 +1,139 @@
 package com.ultikits.plugins.kits.i18n;
 
-import com.ultikits.ultitools.entities.Language;
-import com.ultikits.ultitools.annotations.command.CmdExecutor;
-import com.ultikits.plugins.kits.MockBukkitSupport;
+import com.ultikits.plugins.kits.UltiKits;
 import com.ultikits.plugins.kits.commands.KitCommands;
 import com.ultikits.plugins.kits.config.KitsConfig;
+import com.ultikits.plugins.kits.gui.EditorInventoryGuard;
+import com.ultikits.plugins.kits.gui.KitBrowserGui;
 import com.ultikits.plugins.kits.gui.KitEditorGui;
-import com.ultikits.plugins.kits.model.KitDefinition;
 import com.ultikits.plugins.kits.service.KitService;
-import com.ultikits.ultitools.abstracts.UltiToolsPlugin;
-
-import org.bukkit.ChatColor;
-import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
-import org.bukkit.event.inventory.InventoryOpenEvent;
-import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.ItemStack;
-import org.junit.jupiter.api.AfterEach;
+import com.ultikits.ultitools.annotations.Autowired;
+import com.ultikits.ultitools.annotations.command.CmdExecutor;
+import com.ultikits.ultitools.scheduling.Scheduler;
+import com.ultikits.ultitools.testkit.UltiToolsTest;
+import com.ultikits.ultitools.testkit.text.MessageAssertions;
+import com.ultikits.ultitools.testkit.time.TestTime;
+import com.ultikits.ultitools.text.Arg;
+import com.ultikits.ultitools.text.Messages;
+import com.ultikits.ultitools.text.Text;
+import com.ultikits.ultitools.ui.GridSlot;
+import com.ultikits.ultitools.ui.UiService;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Material;
+import org.bukkit.plugin.java.JavaPlugin;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockbukkit.mockbukkit.ServerMock;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.util.Arrays;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.List;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.atLeastOnce;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
-/**
- * Text that used to be fixed English now follows the framework's {@code language} setting.
- * <p>
- * {@code i18n} answers from the real shipped {@code zh} catalogue ({@link CatalogueText}). Before the
- * language sweep the help lines and the editor's save hint were English literals, so these tests fail
- * by showing the English text that was actually produced.
- */
-@DisplayName("Kit help and editor text follow the language setting")
+@UltiToolsTest(UltiKits.class)
 class KitsLanguageTest {
-
-    private UltiToolsPlugin plugin;
-    private KitService kitService;
+    @Autowired
+    private UltiKits plugin;
+    @Autowired
+    private KitService kits;
+    @Autowired
+    private Messages messages;
+    @Autowired
+    private KitsConfig config;
+    @Autowired
+    private UiService ui;
+    @Autowired
+    private Scheduler scheduler;
+    @Autowired
+    private EditorInventoryGuard guard;
+    @Autowired
+    private Clock clock;
 
     @BeforeEach
-    void setUp() {
-        MockBukkitSupport.bootstrap();
-        plugin = mock(UltiToolsPlugin.class);
-        kitService = mock(KitService.class);
-        lenient().when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer("zh"));
+    void useClientLanguage(ServerMock server) {
+        var framework = (JavaPlugin) server.getPluginManager().getPlugin("UltiTools");
+        framework.getConfig().set("language", "auto");
+        framework.getConfig().set("fallback-language", "en");
+        assertThat(UltiKits.getCommandManager().getPluginByLabel("kits")).isSameAs(plugin);
+        assertThat(UltiKits.getCommandManager().getPluginByLabel("kit")).isSameAs(plugin);
     }
 
-    @AfterEach
-    void tearDown() {
-        MockBukkitSupport.shutdown();
-    }
-
-    /** The zh text for {@code key}, or a marker naming the missing key so the failure shows what was sent. */
-    private static String zh(String key) {
-        String text = CatalogueText.entries("zh").get(key);
-        return text == null ? "<lang/zh.json has no " + key + ">" : text;
-    }
-
-    private static String line(String command, String key) {
-        return ChatColor.YELLOW + command + ChatColor.GRAY + " - " + zh(key);
-    }
-
-    @Test
-    @DisplayName("/kits help: every line is in the server's language, and claim says what it does")
-    void helpLines() throws Exception {
-        CommandSender sender = mock(CommandSender.class);
-        KitCommands commands = new KitCommands(plugin, kitService, new KitsConfig("config/config.yml"));
-
-        Method help = KitCommands.class.getDeclaredMethod("handleHelp", CommandSender.class);
-        help.setAccessible(true); // NOPMD - handleHelp is the framework's protected help hook
-        help.invoke(commands, sender);
-
-        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-        verify(sender, atLeastOnce()).sendMessage(captor.capture());
-        assertThat(captor.getAllValues()).containsExactly(
-                ChatColor.GOLD + "=== UltiKits ===",
-                line("/kits", "kits.help.open"),
-                line("/kits claim <name>", "kits.help.claim"),
-                line("/kits list", "kits.help.list"),
-                line("/kits edit <name>", "kits.help.edit"),
-                line("/kits create <name>", "kits.help.create"),
-                line("/kits delete <name>", "kits.help.delete"),
-                line("/kits reload", "kits.help.reload"));
-    }
-
-    @Test
-    @DisplayName("the /kits command description is in the server's language (its key was missing from both catalogues)")
-    void commandDescription() {
-        String key = KitCommands.class.getAnnotation(CmdExecutor.class).description();
-        assertThat(new Language(CatalogueText.entries("en")).getLocalizedText(key)).isEqualTo("Kit management command");
-        assertThat(new Language(CatalogueText.entries("zh")).getLocalizedText(key)).isEqualTo("\u793c\u5305\u7ba1\u7406\u547d\u4ee4");
-    }
-
-    @Test
-    @DisplayName("kit editor: the save button's hint is in the server's language")
-    void editorSaveHint() throws Exception {
-        Player player = mock(Player.class);
-        KitDefinition kit = new KitDefinition();
-        kit.setName("testkit");
-        kit.setDisplayName("&aTest Kit");
-        KitEditorGui gui = new KitEditorGui(player, plugin, kitService, kit);
-        Inventory guiInventory = mock(Inventory.class);
-        when(guiInventory.getSize()).thenReturn(54);
-        for (Class<?> c = gui.getClass(); c != null; c = c.getSuperclass()) {
-            try {
-                Field f = c.getDeclaredField("inventory");
-                f.setAccessible(true); // NOPMD - obliviate-invs keeps its inventory private
-                f.set(gui, guiInventory);
-                break;
-            } catch (NoSuchFieldException e) {
-                // keep walking up
+    @ParameterizedTest
+    @CsvSource({"en-US,Claim a kit,Kit management command", "zh-CN,领取礼包,礼包管理命令"})
+    void helpShowsEveryLineInTheClientLanguage(String tag, String claim, String description, ServerMock server) {
+        var player = server.addPlayer();
+        player.setOp(true);
+        player.setLocale(Locale.forLanguageTag(tag));
+        assertThat(server.dispatchCommand(player, "kits help")).isTrue();
+        var replies = new MessageAssertions(messages);
+        replies.assertMessage(player, messages.key("kits.help.header"));
+        for (String action : List.of("open", "claim", "list", "edit", "create", "delete", "reload")) {
+            String command = action.equals("open") ? "/kits" : "/kits " + action;
+            if (List.of("claim", "edit", "create", "delete").contains(action)) {
+                command += " <name>";
             }
+            var lineDescription = messages.key("kits.help." + action);
+            assertThat(messages.isDefined(lineDescription, Locale.forLanguageTag(tag))).isTrue();
+            if (action.equals("claim")) {
+                assertThat(plain(messages.render(lineDescription, player))).isEqualTo(claim);
+            }
+            replies.assertMessage(player, messages.key("kits.help.line"), Arg.string("command", command),
+                    Arg.text("description", Text.of(lineDescription)));
         }
-        InventoryOpenEvent event = mock(InventoryOpenEvent.class);
-        lenient().when(event.getInventory()).thenReturn(mock(Inventory.class));
+        assertThat(player.nextComponentMessage()).isNull();
+        String key = KitCommands.class.getAnnotation(CmdExecutor.class).description();
+        assertThat(plain(messages.render(messages.key(key), player))).isEqualTo(description);
+    }
 
-        gui.onOpen(event);
+    @ParameterizedTest
+    @CsvSource({"en-US,Click to save kit contents", "zh-CN,点击保存礼包内容"})
+    void editorSaveHintRendersInTheClientLanguage(String tag, String expected, ServerMock server) {
+        var player = server.addPlayer();
+        player.setLocale(Locale.forLanguageTag(tag));
+        var session = new KitEditorGui(ui, scheduler, messages, player, kits, kits.getKit("starter"), guard).open();
+        new TestTime(server).advanceTicks(1);
+        assertThat(player.getOpenInventory().getItem(45).getType()).isEqualTo(Material.EMERALD);
+        var icon = session.current().item(GridSlot.ofIndex(45)).orElseThrow().icon();
+        assertThat(icon.lore()).extracting(line -> plain(messages.render(line, player))).containsExactly(expected);
+    }
 
-        ArgumentCaptor<ItemStack> saved = ArgumentCaptor.forClass(ItemStack.class);
-        verify(guiInventory).setItem(eq(45), saved.capture());
-        assertThat(saved.getValue().getItemMeta().getLore())
-                .isEqualTo(Arrays.asList(ChatColor.GRAY + zh("kits.editor.save_hint")));
+    @ParameterizedTest
+    @CsvSource({"en-US,Starter Kit,A kit for new players,Basic gear and tools", "zh-CN,新手礼包,新手专属礼包,包含基础装备和工具"})
+    void stockChineseStarterGetsLocalizedWithoutRewritingTheExistingFile(String tag, String title, String description,
+                                                                         String gear, ServerMock server) throws IOException {
+        Path starter = Path.of(plugin.getResourceFolderPath(), "kits", "starter.yml");
+        byte[] original;
+        try (var shippedChineseStarter = UltiKits.class.getResourceAsStream("/kits/zh/starter.yml")) {
+            assertThat(shippedChineseStarter).isNotNull();
+            original = shippedChineseStarter.readAllBytes();
+        }
+        Files.write(starter, original);
+        kits.loadKits();
+        var player = server.addPlayer();
+        player.setOp(true);
+        player.setLocale(Locale.forLanguageTag(tag));
+        assertThat(server.dispatchCommand(player, "kits list")).isTrue();
+        var replies = new MessageAssertions(messages);
+        replies.assertMessage(player, messages.key("kits.list.title"));
+        replies.assertMessage(player, messages.key("kits.list.entry"), Arg.string("kit", "starter"),
+                Arg.text("display", Text.of(messages.key("kits.starter.title"))));
+        assertThat(plain(messages.render(messages.key("kits.starter.title"), player))).isEqualTo(title);
+        var session = new KitBrowserGui(ui, scheduler, messages, player, kits, config, clock, 0).open();
+        new TestTime(server).advanceTicks(1);
+        assertThat(player.getOpenInventory().getItem(0).getType()).isEqualTo(Material.GRASS_BLOCK);
+        var icon = session.current().item(GridSlot.ofIndex(0)).orElseThrow().icon();
+        assertThat(plain(messages.render(icon.name(), player))).isEqualTo(title);
+        assertThat(icon.lore()).extracting(line -> plain(messages.render(line, player))).startsWith(description, gear);
+        assertThat(Files.readAllBytes(starter)).isEqualTo(original);
+    }
+
+    private static String plain(Component component) {
+        return PlainTextComponentSerializer.plainText().serialize(component);
     }
 }

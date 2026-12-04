@@ -7,31 +7,36 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.bukkit.plugin.PluginManager;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.MockedStatic;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
+import java.nio.file.Path;
+
 import static org.mockito.Mockito.*;
 
 class UltiKitsStartupTest {
+    @TempDir Path overrides;
+
     @ParameterizedTest
     @CsvSource({
             "en, 'UltiKits needs UltiTools 6.4.0 or later on Minecraft versions below 1.21 (server: 1.20.6-R0.1-SNAPSHOT, UltiTools: 6.3.1-SNAPSHOT). Please update UltiTools.'",
             "zh, 'Minecraft 低于 1.21 时，UltiKits 需要 UltiTools 6.4.0 或更高版本（服务器：1.20.6-R0.1-SNAPSHOT，UltiTools：6.3.1-SNAPSHOT）。请更新 UltiTools。'"
     })
-    void refusesBeforeAccessingOrRegisteringAnyModuleResource(String language, String message) {
+    void refusesBeforeAccessingOrRegisteringAnyModuleResource(String language, String message) throws Exception {
         UltiKits module = mock(UltiKits.class, CALLS_REAL_METHODS);
         PluginLogger logger = mock(PluginLogger.class);
         doReturn(logger).when(module).getLogger();
-        doAnswer(CatalogueText.answer(language)).when(module).i18n(anyString());
         PluginManager manager = mock(PluginManager.class);
         Plugin core = core("6.3.1-SNAPSHOT");
         when(manager.getPlugin("UltiTools")).thenReturn(core);
         clearInvocations(module, manager, core);
 
-        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+        try (var catalogue = new CatalogueText(overrides);
+             MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+            installMessages(module, catalogue, language);
             bukkit.when(Bukkit::getBukkitVersion).thenReturn("1.20.6-R0.1-SNAPSHOT");
             bukkit.when(Bukkit::getPluginManager).thenReturn(manager);
 
@@ -41,7 +46,6 @@ class UltiKitsStartupTest {
             verifyNoMoreInteractions(logger);
             verify(module).registerSelf();
             verify(module).getLogger();
-            verify(module).i18n("kits.startup.framework_required");
             verifyNoMoreInteractions(module);
             verify(manager).getPlugin("UltiTools");
             verifyNoMoreInteractions(manager);
@@ -71,23 +75,24 @@ class UltiKitsStartupTest {
 
     @ParameterizedTest
     @CsvSource({"garbage, 6.3.0", "1.20.6, garbage", "1.21.11, garbage"})
-    void unknownPairWarnsOnceAndContinues(String minecraft, String framework) {
+    void unknownPairWarnsOnceAndContinues(String minecraft, String framework) throws Exception {
         assertUnknownContinues(minecraft, core(framework), framework);
     }
 
     @Test
-    void missingCoreVersionWarnsAndContinues() {
+    void missingCoreVersionWarnsAndContinues() throws Exception {
         assertUnknownContinues("1.20.6", null, "null");
     }
 
-    private void assertUnknownContinues(String minecraft, Plugin core, String framework) {
+    private void assertUnknownContinues(String minecraft, Plugin core, String framework) throws Exception {
         UltiKits module = mock(UltiKits.class, CALLS_REAL_METHODS);
         PluginLogger logger = mock(PluginLogger.class);
         doReturn(logger).when(module).getLogger();
-        doAnswer(CatalogueText.answer("en")).when(module).i18n(anyString());
         PluginManager manager = mock(PluginManager.class);
         when(manager.getPlugin("UltiTools")).thenReturn(core);
-        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+        try (var catalogue = new CatalogueText(overrides);
+             MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+            installMessages(module, catalogue, "en");
             bukkit.when(Bukkit::getBukkitVersion).thenReturn(minecraft);
             bukkit.when(Bukkit::getPluginManager).thenReturn(manager);
             assertThat(module.registerSelf()).isTrue();
@@ -96,6 +101,13 @@ class UltiKitsStartupTest {
             verifyNoMoreInteractions(logger);
             verify(module, never()).getContext();
         }
+    }
+
+    private static void installMessages(UltiKits module, CatalogueText catalogue, String language) throws Exception {
+        catalogue.language(language);
+        var field = UltiKits.class.getDeclaredField("messages");
+        field.setAccessible(true);
+        field.set(module, catalogue.messages());
     }
 
     private Plugin core(String version) {

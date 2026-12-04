@@ -28,6 +28,9 @@ public class KitDefinition {
      */
     @EqualsAndHashCode.Exclude
     private boolean displayNameFromCatalogue;
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    private boolean descriptionMissing;
     /**
      * The kit file exactly as this kit was read from it (or as {@code /kits create} wrote it), or {@code null}
      * when it could not be read as UTF-8 text. The kit editor writes the kit's {@code items} against this

@@ -8,7 +8,7 @@ final class StartupCompatibility {
     enum Result { ALLOW, REFUSE, UNKNOWN }
 
     private static final Pattern MINECRAFT = Pattern.compile(
-            "^(\\d+)\\.(\\d+)(?:\\.(\\d+))?(?:-[A-Za-z0-9][A-Za-z0-9.-]*)?$");
+            "^(\\d+)\\.(\\d+)(?:\\.(\\d+))?(?:\\.build\\.\\d+)?(?:-[A-Za-z0-9][A-Za-z0-9.-]*)?$");
     private static final Pattern FRAMEWORK = Pattern.compile(
             "^(\\d+)\\.(\\d+)\\.(\\d+)(?:-[A-Za-z0-9][A-Za-z0-9.-]*)?$");
 

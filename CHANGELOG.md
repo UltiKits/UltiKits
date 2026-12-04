@@ -5,9 +5,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 本文件记录本项目的所有重要更改，格式基于 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)。
 
-## [Unreleased]
+## [Unreleased — 3.0.0-SNAPSHOT]
 
 ### Changed
+
+- Requires Paper 26.3, Java 25, UltiTools-API 7.1.0 (`api-version: 710`), and PlaceholderAPI 2.12.3 or later if installed. Back up kit files and claim data before upgrading. Do not rely on 6.x reading items written by Paper 26.3; restore the backup for a rollback. Look up custom `lang/` text in [the migration table](docs/migration-6x-to-7x.md), then put it under the new key in `plugins/UltiTools/pluginConfig/UltiTools-Kits/messages/<locale>.yml` using MiniMessage.
+- 需要 Paper 26.3、Java 25、UltiTools-API 7.1.0（`api-version: 710`）；若安装 PlaceholderAPI，需 2.12.3 或更高。升级前备份礼包文件及领取数据；不要依赖 6.x 读回 Paper 26.3 写出的物品，回滚时恢复备份。请按[迁移对照表](docs/migration-6x-to-7x.md)手动把旧 `lang/` 自定义文案以新键和 MiniMessage 写到 `plugins/UltiTools/pluginConfig/UltiTools-Kits/messages/<locale>.yml`。
+- The framework now rejects console calls to player-only subcommands before dispatch, with `Incorrect argument for command`. The bare `/kits` console command still says it can only run in game. / 控制台执行玩家专用子命令，现在由框架返回 `Incorrect argument for command`；裸 `/kits` 仍提示仅游戏内可用。
+- Ordinary clicks and Shift-clicks still move real items in the editor. The gesture table below lists the differences. / 编辑器普通点击和 Shift 点击仍搬运实物，手势变化见下表。
 
 - On Windows (or a filesystem with a Java-exposed ACL view or no POSIX attribute view), kit files fall back to an
   ordinary write without crash-safe protection. Editor saves retain `OperatorFiles.write`'s snapshot and unrelated-byte
@@ -24,19 +29,42 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 在支持的文件系统上，礼包创建和编辑器的显式保存使用 UltiTools-API 6.4.0 的 `CrashSafeYamlFiles`。新文件以 `0600`
   权限排他发布完整内容，不暴露空文件。编辑器只修改 `items` 并拒绝过期快照。真实拒绝和暂存、元数据或发布失败不会触发
   普通写入。回复文字和结果映射保留，但只读或由其他账号拥有的文件可能在旧 writer 成功的地方拒绝或失败；失败日志包含异常类名和原因。
-- Requires UltiTools-API 6.4.0 or later (`api-version: 640`); upgrade the framework before replacing this module.
-  The previous release's allowance for UltiTools 6.3.x no longer applies. Crash-safe publication requires a local
-  default POSIX filesystem with native atomic rename/link and no Java-exposed ACL view. Kit files must be owned by
+- Crash-safe publication requires a local default POSIX filesystem with native atomic rename/link and no
+  Java-exposed ACL view. Kit files must be owned by
   and writable by the server account. Edits preserve ordinary POSIX permissions and owner/group, but replace the
   inode; hard-link aliases retain old contents. See README's Known limitations. Process-crash completeness on this
   path is not a power-loss guarantee.
-- 需要 UltiTools-API 6.4.0 或更高版本（`api-version: 640`）；更换模块前先升级框架。上一版本允许使用 6.3.x 框架的
-  条件不再适用。崩溃安全发布要求默认本地 POSIX 文件系统支持原生原子 rename/link，且不暴露 Java ACL 视图。
+- 崩溃安全发布要求默认本地 POSIX 文件系统支持原生原子 rename/link，且不暴露 Java ACL 视图。
   礼包文件必须由服务器账号拥有且可写。编辑保留普通 POSIX 权限、所有者和组，但会替换 inode；硬链接别名仍保留旧内容。
   详情见 README 的已知限制；此路径在进程崩溃时的完整发布不等于断电安全保证。
 - The automatic first-start `starter.yml` resource copy is unchanged, including its comments; it is not an explicit
   operator create/edit action (UltiKits/UltiTools-Reborn#890).
 - 首次启动自动复制的 `starter.yml`（包括注释）保持不变；它不属于管理员显式创建或编辑操作（UltiKits/UltiTools-Reborn#890）。
+
+### Fixed
+
+- Two editors of one kit cannot both keep the same pre-filled items by saving in succession. The first save wins; an out-of-date editor closes without writing, takes back the withdrawn pre-fill, and returns the administrator's own deposits. The editor also prevents dropping pre-filled items that it must still be able to reclaim on cancellation.
+- 同一礼包的两个编辑窗口不能先后保存并各自保留同一份预填物。先保存者成功；过期页面不写文件，关闭时归还玩家投入并收回取出的预填物。编辑器也会拒绝丢掉取消时必须收回的预填物。
+
+### Editor Gestures: API 6.4.0 → 7.1.0 / 编辑器手势变化
+
+| Gesture / 手势 | Editable slots 0–44 / 编辑格 | Controls 45–53 / 控制行 | Player inventory / 下方背包 | Outside / 窗外 |
+| --- | --- | --- | --- | --- |
+| Left/right pickup / 左右取物 | Keep whole/half stack / 保留整堆和半堆 | No movement; buttons act, repeated left clicks are throttled / 不搬物品，有左键节流 | Native unchanged / 不变 | Empty cursor: no action / 无动作 |
+| Left/right place into empty or matching slot / 左右放入空格或同种格 | Keep whole/one item / 保留整堆和单件 | No placement / 不可放入 | Native unchanged / 不变 | See drop row / 见丢弃 |
+| Left swap different items / 左键交换不同物品 | Kept / 保留 | No swap / 不交换 | Native unchanged / 不变 | — |
+| Right swap different items / 右键交换不同物品 | Allowed → cancelled / 原先允许，现取消 | No swap / 不交换 | Native unchanged / 不变 | — |
+| Shift+left/right quick move / Shift 左右移送 | Kept, moves out / 保留，移出 | No movement; Save and Cancel still act / 不搬物品 | Moves into editable slots only, even if matching a control; invalid slots cancelled / 只移入编辑格，越界取消 | — |
+| Number key / 数字键 | Keep slots 1–9 with swap and move-and-readd / 保留有效热栏交换 | No swap / 不交换 | Native swap stays; move-and-readd cancelled / 保留交换，取消挪出并放回 | — |
+| Swap off-hand / 副手交换 | Allowed → cancelled / 原先允许，现取消 | No swap / 不交换 | Native swap kept / 保留原版交换 | — |
+| Double-click collect / 双击收集 | Allowed except matching controls → cancelled / 原先部分允许，现取消 | No movement; double-click no longer activates buttons / 不搬物品，双击不触发按钮 | Allowed except matching controls → cancelled / 原先部分允许，现取消 | — |
+| Q / Ctrl+Q slot drop / 丢弃槽内物品 | Remains blocked / 仍拒绝 | No movement / 不搬物品 | Module preserves 6.x cancellation settlement: drops that would strand pre-fill are refused; unrelated items can still be dropped / 模块收口，保留 6.x 取消结算，无关物品可丢弃 | — |
+| Creative middle-click clone / 创造中键复制 | Remains blocked / 仍拒绝 | No movement / 不搬物品 | Allowed → cancelled / 原先允许，现取消 | — |
+| Bundle-specific actions / 收纳袋专用动作 | Native → cancelled / 原版改为取消 | No movement / 不搬物品 | Native → cancelled / 原版改为取消 | — |
+| Drop cursor stack or one / 丢弃光标物品 | — | — | — | Module retains 6.x protection of withdrawn pre-fill; unrelated cursor items may still be dropped / 模块收口，保持 6.x 禁止丢出待回收预填物，无关物品可丢弃 |
+| Left/right drag in one region / 单区左右拖动 | Kept; applies on next tick if cursor and grid still match / 保留，下一 tick 校验后分堆 | Remains blocked / 仍拒绝 | Native drag kept / 保留原版拖动 | — |
+| Left/right drag across regions / 跨区左右拖动 | Upper-to-lower drag now cancelled / 跨上下区现取消 | Any drag through controls remains blocked / 涉控制行仍拒绝 | Upper-to-lower drag now cancelled / 跨上下区现取消 | — |
+| Unsupported inputs / 其他不支持的输入 | Only defined gestures move items / 只按上述手势搬运 | Known non-double inputs can still activate controls without moving them / 已知非双击可触发控件 | Other actions cancelled / 其他动作取消 | Non-drop actions have no effect / 非丢弃动作不搬物品 |
 
 ## [2.1.0] - 2026-11-09
 
