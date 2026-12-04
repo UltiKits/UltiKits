@@ -11,7 +11,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Requires Paper 26.3, Java 25, UltiTools-API 7.1.0 (`api-version: 710`), and PlaceholderAPI 2.12.3 or later if installed. Back up kit files and claim data before upgrading. Do not rely on 6.x reading items written by Paper 26.3; restore the backup for a rollback. Look up custom `lang/` text in [the migration table](docs/migration-6x-to-7x.md), then put it under the new key in `plugins/UltiTools/pluginConfig/UltiTools-Kits/messages/<locale>.yml` using MiniMessage.
 - 需要 Paper 26.3、Java 25、UltiTools-API 7.1.0（`api-version: 710`）；若安装 PlaceholderAPI，需 2.12.3 或更高。升级前备份礼包文件及领取数据；不要依赖 6.x 读回 Paper 26.3 写出的物品，回滚时恢复备份。请按[迁移对照表](docs/migration-6x-to-7x.md)手动把旧 `lang/` 自定义文案以新键和 MiniMessage 写到 `plugins/UltiTools/pluginConfig/UltiTools-Kits/messages/<locale>.yml`。
-- The framework now rejects console calls to player-only subcommands before dispatch, with `Incorrect argument for command`. The bare `/kits` console command still says it can only run in game. / 控制台执行玩家专用子命令，现在由框架返回 `Incorrect argument for command`；裸 `/kits` 仍提示仅游戏内可用。
+- The framework now rejects player-only subcommands from the server console with its unknown-command reply followed by `/kits help`. The bare `/kits` console command still says it can only run in game. / 控制台执行玩家专用子命令，框架提示「未知指令」并列出 `/kits help`；裸 `/kits` 仍提示仅游戏内可用。
 - Ordinary clicks and Shift-clicks still move real items in the editor. The gesture table below lists the differences. / 编辑器普通点击和 Shift 点击仍搬运实物，手势变化见下表。
 
 - On Windows (or a filesystem with a Java-exposed ACL view or no POSIX attribute view), kit files fall back to an

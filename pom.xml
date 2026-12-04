@@ -239,6 +239,11 @@
                                             </and>
                                         </condition>
                                         <fail unless="paper.plugins.verified" message="Paper soft-dependency checksum mismatch"/>
+                                        <jar destfile="${project.build.directory}/paper-plugins/UltiKitsPaperProbe.jar">
+                                            <fileset dir="${project.build.testOutputDirectory}" includes="com/ultikits/plugins/kits/paper/KitsPaperProbe.class"/>
+                                            <zipfileset file="${project.basedir}/src/test/resources/paper/kits-probe-plugin.yml"
+                                                        fullpath="plugin.yml"/>
+                                        </jar>
                                     </target>
                                 </configuration>
                             </execution>

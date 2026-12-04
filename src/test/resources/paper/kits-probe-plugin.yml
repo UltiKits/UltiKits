@@ -1,0 +1,8 @@
+name: UltiKitsPaperProbe
+version: '1.0.0'
+main: com.ultikits.plugins.kits.paper.KitsPaperProbe
+api-version: '26.3'
+depend: [UltiTools]
+commands:
+  kitspaperprobe:
+    description: Verify player-only command refusals using Paper's native console sender
