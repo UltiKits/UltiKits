@@ -1,10 +1,13 @@
 package com.ultikits.plugins.kits.service;
 
 import com.ultikits.plugins.kits.model.KitDefinition;
+import com.ultikits.ultitools.config.OperatorFiles;
+import net.kyori.adventure.audience.Audience;
+import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 import java.util.Collection;
 import java.util.List;
 
@@ -167,6 +170,8 @@ public interface KitService {
 
     SaveResult saveKitItems(String kitName, ItemStack[] items);
 
+    SaveResult saveKitItems(String kitName, ItemStack[] items, @Nullable OperatorFiles.Snapshot source);
+
     /**
      * The names of the files in the kits folder that load as {@code kitName}, sorted, when there is
      * more than one; empty when there is at most one or the folder cannot be listed. A kit in this
@@ -195,6 +200,8 @@ public interface KitService {
     long getRemainingCooldown(Player player, KitDefinition kit);
 
     String formatCooldown(long millis);
+
+    Component formatCooldown(long millis, Audience viewer);
 
     String serializeItems(ItemStack[] items);
 

@@ -1,31 +1,33 @@
 package com.ultikits.plugins.kits.commands;
 
-import com.ultikits.plugins.kits.MockBukkitSupport;
-import com.ultikits.plugins.kits.config.KitsConfig;
-import com.ultikits.plugins.kits.i18n.CatalogueText;
+import com.ultikits.plugins.kits.UltiKits;
 import com.ultikits.plugins.kits.model.KitDefinition;
 import com.ultikits.plugins.kits.service.KitService;
-import com.ultikits.ultitools.abstracts.UltiToolsPlugin;
+import com.ultikits.ultitools.annotations.Autowired;
+import com.ultikits.ultitools.testkit.UltiToolsTest;
+import com.ultikits.ultitools.testkit.beans.BeanOverrides;
+import com.ultikits.ultitools.testkit.beans.ConfigureTestBeans;
+import com.ultikits.ultitools.testkit.text.MessageAssertions;
+import com.ultikits.ultitools.text.Arg;
+import com.ultikits.ultitools.text.Messages;
 import com.ultikits.ultitools.utils.EconomyUtils;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.milkbowl.vault.economy.Economy;
-import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
-import org.bukkit.entity.Player;
 import org.bukkit.plugin.ServicePriority;
+import org.bukkit.plugin.java.JavaPlugin;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
-import org.mockito.ArgumentCaptor;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
-import java.util.Collections;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.when;
 
 /**
@@ -34,34 +36,44 @@ import static org.mockito.Mockito.when;
  * double, so a server whose currency is not dollars showed two different prices (UltiKits/UltiKits#34).
  */
 @DisplayName("kit prices in chat use the economy's format")
+@UltiToolsTest(UltiKits.class)
 class KitPriceFormatTest {
 
-    private UltiToolsPlugin plugin;
+    @Autowired
     private KitService kitService;
+    @Autowired
     private KitCommands commands;
-    private Player player;
+    @Autowired
+    private Messages messages;
+    private PlayerMock player;
+
+    @ConfigureTestBeans
+    static void claimOutcomes(BeanOverrides beans) {
+        beans.replace(UltiKits.class, KitService.class, mock(KitService.class));
+    }
 
     @BeforeEach
-    void setUp() {
-        MockBukkitSupport.bootstrap();
+    void setUp(ServerMock server) {
+        var framework = (JavaPlugin) server.getPluginManager().getPlugin("UltiTools");
+        framework.getConfig().set("language", "en");
+        framework.getConfig().set("fallback-language", "en");
+        reset(kitService);
         Economy economy = mock(Economy.class);
         when(economy.format(250.0)).thenReturn("250 Coins");
-        Bukkit.getServicesManager().register(Economy.class, economy, MockBukkit.createMockPlugin("Vault"),
-                ServicePriority.Normal);
+        var vault = server.getPluginManager().getPlugin("Vault");
+        if (vault == null) {
+            vault = MockBukkit.createMockPlugin("Vault");
+        }
+        server.getServicesManager().register(Economy.class, economy, vault, ServicePriority.Normal);
         EconomyUtils.reset();
         assertThat(EconomyUtils.isAvailable()).isTrue();
-
-        plugin = mock(UltiToolsPlugin.class);
-        when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer("en"));
-        kitService = mock(KitService.class);
-        commands = new KitCommands(plugin, kitService, new KitsConfig("config/config.yml"));
-        player = mock(Player.class);
+        player = server.addPlayer();
     }
 
     @AfterEach
-    void tearDown() {
+    void tearDown(ServerMock server) {
+        server.getServicesManager().unregisterAll(server.getPluginManager().getPlugin("Vault"));
         EconomyUtils.reset();
-        MockBukkitSupport.shutdown();
     }
 
     private KitDefinition paidKit() {
@@ -75,14 +87,15 @@ class KitPriceFormatTest {
     @Test
     @DisplayName("/kits list shows the economy-formatted price, not a hard-coded dollar sign")
     void listUsesTheEconomyFormat() {
-        when(kitService.getAvailableKits(player)).thenReturn(Collections.singletonList(paidKit()));
+        when(kitService.getAvailableKits(player)).thenReturn(List.of(paidKit()));
 
         commands.onList(player);
 
-        ArgumentCaptor<String> lines = ArgumentCaptor.forClass(String.class);
-        verify(player, atLeastOnce()).sendMessage(lines.capture());
-        String kitLine = lines.getAllValues().get(lines.getAllValues().size() - 1);
-        assertThat(kitLine).contains("vip").contains("(250 Coins)").doesNotContain("$");
+        new MessageAssertions(messages).assertMessage(player, messages.key("kits.list.title"));
+        var kitLine = player.nextComponentMessage();
+        assertThat(PlainTextComponentSerializer.plainText().serialize(kitLine))
+                .isEqualTo("vip - VIP Kit (250 Coins)");
+        assertThat(player.nextComponentMessage()).isNull();
     }
 
     @Test
@@ -93,9 +106,8 @@ class KitPriceFormatTest {
 
         commands.onClaim(player, "vip");
 
-        ArgumentCaptor<String> line = ArgumentCaptor.forClass(String.class);
-        verify(player).sendMessage(line.capture());
-        assertThat(line.getValue()).isEqualTo(ChatColor.RED
-                + String.format(CatalogueText.text("en", "kits.claim.insufficient_funds_price"), "250 Coins"));
+        new MessageAssertions(messages).assertMessage(player, messages.key("kits.claim.insufficient_funds_price"),
+                Arg.string("price", "250 Coins"));
+        assertThat(player.nextComponentMessage()).isNull();
     }
 }

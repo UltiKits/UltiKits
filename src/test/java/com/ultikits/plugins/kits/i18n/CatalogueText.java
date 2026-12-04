@@ -1,52 +1,78 @@
 package com.ultikits.plugins.kits.i18n;
 
-import com.ultikits.plugins.kits.i18n.UltiKitsLanguageCatalogueTest.Catalogue;
-import com.ultikits.ultitools.entities.Language;
+import com.google.gson.Gson;
+import com.google.gson.reflect.TypeToken;
+import com.ultikits.plugins.kits.UltiKits;
+import com.ultikits.ultitools.text.LocaleResolver;
+import com.ultikits.ultitools.text.Messages;
+import com.ultikits.ultitools.text.internal.TextEngine;
+import net.kyori.adventure.audience.Audience;
 
-import org.mockito.stubbing.Answer;
-
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.logging.Logger;
 
-/**
- * Test support: answers the module's {@code i18n} from the catalogues this module really ships.
- * <p>
- * The catalogues are read exactly as the language guard reads them
- * ({@link UltiKitsLanguageCatalogueTest#loadModuleCatalogues()}: the framework's own {@link Language},
- * from the module's code source), so a test that uses this sees the text an operator sees, in the
- * language it names, and a key missing from that catalogue renders as the key itself, as it does on
- * a server.
- */
-public final class CatalogueText {
+public final class CatalogueText implements AutoCloseable, LocaleResolver {
+    private final TextEngine engine = new TextEngine(this, Logger.getLogger("UltiKits-tests"));
+    private Locale locale = Locale.SIMPLIFIED_CHINESE;
 
-    private CatalogueText() {
+    public CatalogueText(Path overrides) {
+        var codeSource = UltiKits.class.getProtectionDomain().getCodeSource().getLocation();
+        engine.publish(engine.prepare("ultitools-kits", "UltiTools-Kits", codeSource, overrides, "zh"), this);
     }
 
-    /** The catalogue for {@code code} ({@code "en"} or {@code "zh"}) as a key-to-text map. */
+    public void language(String code) {
+        locale = Locale.forLanguageTag(code);
+    }
+
+    public Messages messages() {
+        return engine.messagesFor("ultitools-kits");
+    }
+
+    @Override
+    public Locale resolve(Audience audience) {
+        return locale;
+    }
+
+    @Override
+    public Locale fallback() {
+        return locale;
+    }
+
+    @Override
+    public Optional<Locale> forced() {
+        return Optional.of(locale);
+    }
+
+    @Override
+    public void close() {
+        engine.close();
+    }
+
     public static Map<String, String> entries(String code) {
-        try {
-            for (Catalogue c : UltiKitsLanguageCatalogueTest.loadModuleCatalogues()) {
-                if (c.code.equals(code)) {
-                    return c.entries;
-                }
-            }
-        } catch (Exception e) {
-            throw new IllegalStateException("cannot read the module's catalogues", e);
+        var location = "/i18n/legacy-" + code + ".json";
+        var source = CatalogueText.class.getResourceAsStream(location);
+        if (source == null) {
+            throw new IllegalArgumentException("Missing legacy fixture " + location);
         }
-        throw new IllegalArgumentException("no catalogue for language " + code);
+        try (var reader = new InputStreamReader(source, StandardCharsets.UTF_8)) {
+            return new Gson().fromJson(reader, new TypeToken<Map<String, String>>() { }.getType());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
-    /** The text {@code key} has in {@code code}'s catalogue; fails loudly when the key is missing. */
     public static String text(String code, String key) {
-        String text = entries(code).get(key);
-        if (text == null) {
-            throw new AssertionError("lang/" + code + " has no key " + key);
+        var value = entries(code).get(key);
+        if (value == null) {
+            throw new IllegalArgumentException("Legacy fixture " + code + " has no " + key);
         }
-        return text;
-    }
-
-    /** A Mockito answer for {@code i18n(key)} (or {@code i18n(code, key)}) backed by {@code code}'s catalogue. */
-    public static Answer<String> answer(String code) {
-        final Language language = new Language(entries(code));
-        return inv -> language.getLocalizedText(inv.<String>getArgument(inv.getArguments().length - 1));
+        return value;
     }
 }

@@ -15,7 +15,6 @@ import com.ultikits.ultitools.utils.EconomyUtils;
 import net.milkbowl.vault.economy.Economy;
 import net.milkbowl.vault.economy.EconomyResponse;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -23,7 +22,13 @@ import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.ServicePriority;
-import org.bukkit.scheduler.BukkitScheduler;
+import com.ultikits.ultitools.scheduling.Scheduler;
+import com.ultikits.ultitools.scheduling.TaskContext;
+import com.ultikits.ultitools.scheduling.TaskHandle;
+import com.ultikits.ultitools.text.Messages;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
@@ -34,7 +39,12 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -57,10 +67,28 @@ class KitServiceImplTest {
     private Query<KitClaimData> mockQuery;
     private KitsConfig config;
     private KitServiceImpl service;
+    private final Clock clock = Clock.fixed(Instant.ofEpochMilli(2_000_000_000), ZoneOffset.UTC);
+    private CatalogueText catalogue;
+    private Messages messages;
+    private Scheduler ownedScheduler;
+    private TaskContext global;
+    private TaskHandle handle;
+    private final List<Runnable> pendingRewards = new ArrayList<>();
 
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
+        catalogue = new CatalogueText(tempDir.toPath().resolve("messages"));
+        messages = catalogue.messages();
+        ownedScheduler = mock(Scheduler.class);
+        global = mock(TaskContext.class);
+        handle = mock(TaskHandle.class);
+        when(ownedScheduler.global()).thenReturn(global);
+        when(global.runLater(eq(Duration.ofMillis(50)), any(Runnable.class))).thenAnswer(call -> {
+            pendingRewards.add(call.getArgument(1));
+            return handle;
+        });
+        when(handle.completion()).thenReturn(CompletableFuture.completedFuture(null));
         plugin = mock(UltiToolsPlugin.class);
         config = new KitsConfig("config/config.yml");
         mockLogger = mock(PluginLogger.class);
@@ -69,7 +97,7 @@ class KitServiceImplTest {
 
         when(plugin.getLogger()).thenReturn(mockLogger);
         when(plugin.getResourceFolderPath()).thenReturn(tempDir.getAbsolutePath());
-        when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer("zh"));
+        catalogue.language("zh");
         when(plugin.getDataOperator(KitClaimData.class)).thenReturn(mockClaimOperator);
         when(mockClaimOperator.query()).thenReturn(mockQuery);
         when(mockQuery.where(anyString())).thenReturn(mockQuery);
@@ -80,6 +108,7 @@ class KitServiceImplTest {
 
     @AfterEach
     void tearDown() {
+        catalogue.close();
         EconomyUtils.reset();
         if (MockBukkit.isMocked()) {
             MockBukkitSupport.shutdown();
@@ -91,7 +120,7 @@ class KitServiceImplTest {
      * The constructor calls loadKits(), so files must exist before construction.
      */
     private KitServiceImpl createService() {
-        return new KitServiceImpl(plugin, config);
+        return new KitServiceImpl(plugin, config, clock, messages, catalogue, ownedScheduler);
     }
 
     /**
@@ -190,8 +219,10 @@ class KitServiceImplTest {
     }
 
     /** With a live MockBukkit server: runs the tasks scheduled so far, as the next server tick does. */
-    private static void runDeferredTasks() {
-        MockBukkit.getMock().getScheduler().performOneTick();
+    private void runDeferredTasks() {
+        List<Runnable> due = List.copyOf(pendingRewards);
+        pendingRewards.clear();
+        due.forEach(Runnable::run);
     }
 
     private Player createMockPlayer() {
@@ -200,6 +231,7 @@ class KitServiceImplTest {
         when(player.getUniqueId()).thenReturn(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         when(player.getLevel()).thenReturn(10);
         when(player.isOnline()).thenReturn(true);
+        doCallRealMethod().when(player).forEachAudience(any());
         PlayerInventory inventory = mock(PlayerInventory.class);
         when(player.getInventory()).thenReturn(inventory);
         return player;
@@ -797,7 +829,7 @@ class KitServiceImplTest {
          * anything (UltiKits/UltiKits#23).
          */
         private KitServiceImpl createServiceWhoseFileDeleteFails(AtomicInteger attempts) {
-            return new KitServiceImpl(plugin, config) {
+            return new KitServiceImpl(plugin, config, clock, messages, catalogue, ownedScheduler) {
                 @Override
                 void deleteKitFile(File kitFile) throws IOException {
                     attempts.incrementAndGet();
@@ -870,7 +902,7 @@ class KitServiceImplTest {
         @DisplayName("a file another process removed before the delete ran counts as deleted")
         void deleteKitFileAlreadyGoneIsDeleted() throws Exception {
             File kitFile = createSimpleKitFile("racy");
-            service = new KitServiceImpl(plugin, config) {
+            service = new KitServiceImpl(plugin, config, clock, messages, catalogue, ownedScheduler) {
                 @Override
                 void deleteKitFile(File file) throws IOException {
                     file.delete(); // NOPMD - another process removed it first
@@ -951,7 +983,7 @@ class KitServiceImplTest {
         @DisplayName("an unreadable kits folder is a failed deletion, not a missing file")
         void deleteKitWhenTheKitsFolderCannotBeListed() throws Exception {
             File kitFile = createSimpleKitFile("premium");
-            service = new KitServiceImpl(plugin, config) {
+            service = new KitServiceImpl(plugin, config, clock, messages, catalogue, ownedScheduler) {
                 @Override
                 File[] listKitFiles(File folder) {
                     return null;
@@ -981,7 +1013,7 @@ class KitServiceImplTest {
         @DisplayName("a refused deletion is a failure even when the file no longer appears to exist")
         void aRefusedDeletionIsAFailureWhateverExistsSays() throws Exception {
             File kitFile = createSimpleKitFile("premium");
-            service = new KitServiceImpl(plugin, config) {
+            service = new KitServiceImpl(plugin, config, clock, messages, catalogue, ownedScheduler) {
                 @Override
                 void deleteKitFile(File file) throws IOException {
                     file.delete(); // NOPMD - makes File#exists answer false, as an unsearchable folder does
@@ -1327,7 +1359,7 @@ class KitServiceImplTest {
                     .uuid(UUID.randomUUID().toString())
                     .playerUuid(player.getUniqueId().toString())
                     .kitName("onetime")
-                    .lastClaim(System.currentTimeMillis())
+                    .lastClaim(clock.millis())
                     .claimCount(1)
                     .build();
 
@@ -1349,7 +1381,7 @@ class KitServiceImplTest {
                     .uuid(UUID.randomUUID().toString())
                     .playerUuid(player.getUniqueId().toString())
                     .kitName("cooldown")
-                    .lastClaim(System.currentTimeMillis())
+                    .lastClaim(clock.millis())
                     .claimCount(1)
                     .build();
 
@@ -1527,7 +1559,7 @@ class KitServiceImplTest {
                     .uuid(UUID.randomUUID().toString())
                     .playerUuid(player.getUniqueId().toString())
                     .kitName("reclaim")
-                    .lastClaim(System.currentTimeMillis() - 20000) // 20s ago, cooldown 10s
+                    .lastClaim(clock.millis() - 20000) // 20s ago, cooldown 10s
                     .claimCount(1)
                     .build();
 
@@ -1580,7 +1612,7 @@ class KitServiceImplTest {
                     .uuid(UUID.randomUUID().toString())
                     .playerUuid(player.getUniqueId().toString())
                     .kitName("rebuyable")
-                    .lastClaim(System.currentTimeMillis())
+                    .lastClaim(clock.millis())
                     .claimCount(5)
                     .build();
 
@@ -1687,7 +1719,7 @@ class KitServiceImplTest {
         @BeforeEach
         void setUp() {
             // These tests read the refusal line in English: answer from the real en catalogue.
-            when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer("en"));
+            catalogue.language("en");
             new File(tempDir, "kits").mkdirs();
             service = createService();
             player = createMockPlayer();
@@ -1869,7 +1901,7 @@ class KitServiceImplTest {
         @DisplayName("the refused-payment line is in the server's language (zh)")
         void refusedPaymentLineFollowsTheLanguage() throws Exception {
             statefulEconomy(false);
-            when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer("zh"));
+            catalogue.language("zh");
 
             KitServiceImpl spyService = paidKitService("vipcrate", true);
             spyService.claimKit(player, "vipcrate");
@@ -2072,7 +2104,7 @@ class KitServiceImplTest {
 
         @BeforeEach
         void setUp() throws Exception {
-            when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer("en"));
+            catalogue.language("en");
             new File(tempDir, "kits").mkdirs();
             service = createService();
             player = createMockPlayer();
@@ -2322,7 +2354,7 @@ class KitServiceImplTest {
 
         @BeforeEach
         void setUp() {
-            when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer("en"));
+            catalogue.language("en");
             new File(tempDir, "kits").mkdirs();
             service = createService();
             Economy economy = setupMockEconomy(); // boots the shared MockBukkit server
@@ -2550,10 +2582,10 @@ class KitServiceImplTest {
             assertThat(dropped).hasSize(1);
             assertThat(dropped.get(0).getItemStack().getType()).isEqualTo(Material.COBBLESTONE);
             assertThat(dropped.get(0).getItemStack().getAmount()).isEqualTo(64);
-            ArgumentCaptor<String> told = ArgumentCaptor.forClass(String.class);
+            ArgumentCaptor<Component> told = ArgumentCaptor.forClass(Component.class);
             verify(mocked, atLeastOnce()).sendMessage(told.capture());
             assertThat(told.getAllValues())
-                    .anyMatch(line -> line.contains(CatalogueText.text("en", "kits.claim.leftovers_dropped")));
+                    .anyMatch(line -> PlainTextComponentSerializer.plainText().serialize(line).contains(CatalogueText.text("en", "kits.claim.leftovers_dropped")));
         }
     }
 
@@ -2596,7 +2628,7 @@ class KitServiceImplTest {
                     .uuid(UUID.randomUUID().toString())
                     .playerUuid(player.getUniqueId().toString())
                     .kitName("once")
-                    .lastClaim(System.currentTimeMillis())
+                    .lastClaim(clock.millis())
                     .claimCount(1)
                     .build();
 
@@ -2629,7 +2661,7 @@ class KitServiceImplTest {
                     .uuid(UUID.randomUUID().toString())
                     .playerUuid(player.getUniqueId().toString())
                     .kitName("cd")
-                    .lastClaim(System.currentTimeMillis())
+                    .lastClaim(clock.millis())
                     .claimCount(1)
                     .build();
 
@@ -2638,6 +2670,26 @@ class KitServiceImplTest {
             long remaining = service.getRemainingCooldown(player, kit);
             assertThat(remaining).isGreaterThan(0);
             assertThat(remaining).isLessThanOrEqualTo(3600 * 1000L);
+        }
+
+        @Test
+        void cooldownStaysActiveUntilTheLastMillisecond() throws ReflectiveOperationException {
+            Clock fixedClock = Clock.fixed(Instant.ofEpochMilli(120_000), ZoneOffset.UTC);
+            Field clockField = KitServiceImpl.class.getDeclaredField("clock");
+            clockField.setAccessible(true);
+            clockField.set(service, fixedClock);
+            KitDefinition kit = createTestKit("boundary");
+            kit.setReBuyable(true);
+            kit.setCooldown(10);
+            KitClaimData claim = KitClaimData.builder()
+                    .kitName(kit.getName())
+                    .lastClaim(fixedClock.millis() - 9_999)
+                    .build();
+            when(mockQuery.list()).thenReturn(Collections.singletonList(claim));
+
+            assertThat(service.getRemainingCooldown(player, kit)).isEqualTo(1);
+            claim.setLastClaim(fixedClock.millis() - 10_000);
+            assertThat(service.getRemainingCooldown(player, kit)).isZero();
         }
 
         @Test
@@ -2651,7 +2703,7 @@ class KitServiceImplTest {
                     .uuid(UUID.randomUUID().toString())
                     .playerUuid(player.getUniqueId().toString())
                     .kitName("expired")
-                    .lastClaim(System.currentTimeMillis() - 20000)
+                    .lastClaim(clock.millis() - 20000)
                     .claimCount(1)
                     .build();
 
@@ -2672,7 +2724,7 @@ class KitServiceImplTest {
                     .uuid(UUID.randomUUID().toString())
                     .playerUuid(player.getUniqueId().toString())
                     .kitName("zerocool")
-                    .lastClaim(System.currentTimeMillis())
+                    .lastClaim(clock.millis())
                     .claimCount(3)
                     .build();
 
@@ -2693,7 +2745,7 @@ class KitServiceImplTest {
                     .uuid(UUID.randomUUID().toString())
                     .playerUuid(player.getUniqueId().toString())
                     .kitName("veryold")
-                    .lastClaim(System.currentTimeMillis() - 1000000)
+                    .lastClaim(clock.millis() - 1000000)
                     .claimCount(1)
                     .build();
 
@@ -2921,7 +2973,7 @@ class KitServiceImplTest {
         @DisplayName("a failed save leaves the kit's live items unchanged")
         void failedSaveLeavesLiveItemsUnchanged() throws Exception {
             File upper = createSimpleKitFile("VIP");
-            service = new KitServiceImpl(plugin, config) {
+            service = new KitServiceImpl(plugin, config, clock, messages, catalogue, ownedScheduler) {
                 @Override
                 File[] listKitFiles(File folder) {
                     return null;
@@ -2983,7 +3035,7 @@ class KitServiceImplTest {
         void saveFailsWhenTheKitsFolderCannotBeListed() throws Exception {
             File upper = createSimpleKitFile("VIP");
             String before = new String(java.nio.file.Files.readAllBytes(upper.toPath()), "UTF-8");
-            service = new KitServiceImpl(plugin, config) {
+            service = new KitServiceImpl(plugin, config, clock, messages, catalogue, ownedScheduler) {
                 @Override
                 File[] listKitFiles(File folder) {
                     return null;
@@ -3301,7 +3353,7 @@ class KitServiceImplTest {
             File file = writeKit("unread.yml", "icon: CHEST\nitems: old-items\n");
             String before = read(file);
             for (String language : Arrays.asList("en", "zh")) {
-                when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer(language));
+                catalogue.language(language);
                 KitServiceImpl loaded;
                 try (MockedStatic<com.ultikits.ultitools.config.OperatorFiles> reads = mockStatic(
                         com.ultikits.ultitools.config.OperatorFiles.class, CALLS_REAL_METHODS)) {
@@ -3417,7 +3469,7 @@ class KitServiceImplTest {
         @org.junit.jupiter.params.provider.EnumSource(OperatorFiles.WriteResult.class)
         @DisplayName("an exposed ACL view selects the legacy editor writer without changing result mapping")
         void unsupportedEditKeepsLegacyResultMapping(OperatorFiles.WriteResult outcome) throws Exception {
-            when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer("en"));
+            catalogue.language("en");
             File file = createSimpleKitFile("editable");
             KitServiceImpl saving = spy(createService());
             KitDefinition kit = saving.getKit("editable");
@@ -3458,7 +3510,7 @@ class KitServiceImplTest {
         @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
         @DisplayName("unsupported ACL or non-POSIX creation uses exclusive claim then YAML save with one warning")
         void unsupportedCreateUsesLegacyWriter(boolean acl) throws Exception {
-            when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer("en"));
+            catalogue.language("en");
             new File(tempDir, "kits").mkdirs();
             KitServiceImpl creating = spy(createService());
             doReturn("created-items").when(creating).serializeItems(any(ItemStack[].class));
@@ -3502,7 +3554,7 @@ class KitServiceImplTest {
         @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
         @DisplayName("unsupported attributes on the target select the real legacy writer, retaining unrelated bytes")
         void targetAclUsesLegacyItemsOnlyWriter(boolean acl) throws Exception {
-            when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer("en"));
+            catalogue.language("en");
             File file = createSimpleKitFile("editable");
             String before = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
             KitServiceImpl saving = spy(createService());
@@ -3536,7 +3588,7 @@ class KitServiceImplTest {
         @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
         @DisplayName("save and create diagnostics include the exception class as well as its reason")
         void ioFailureLogsExceptionClassAndReason(boolean creating) throws Exception {
-            when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer("en"));
+            catalogue.language("en");
             File file = createSimpleKitFile("editable");
             KitServiceImpl saving = spy(createService());
             doReturn("new-items").when(saving).serializeItems(any(ItemStack[].class));
@@ -3566,7 +3618,7 @@ class KitServiceImplTest {
         @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
         @DisplayName("an unreadable attribute view is an I/O failure, not permission to use the legacy writer")
         void attributeReadFailureNeverFallsBack(boolean creating) throws Exception {
-            when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer("en"));
+            catalogue.language("en");
             File file = createSimpleKitFile("editable");
             java.nio.file.Path parent = file.getParentFile().toPath().toRealPath();
             KitServiceImpl saving = spy(createService());
@@ -3664,7 +3716,7 @@ class KitServiceImplTest {
         @Test
         @DisplayName("a failed legacy YAML save removes its claimed file and a retry succeeds")
         void legacyCreateFailureAllowsRetry() throws Exception {
-            when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer("en"));
+            catalogue.language("en");
             new File(tempDir, "kits").mkdirs();
             KitServiceImpl creating = spy(createService());
             doReturn("new-items").when(creating).serializeItems(any(ItemStack[].class));
@@ -3978,7 +4030,7 @@ class KitServiceImplTest {
             new File(tempDir, "kits").mkdirs();
             java.nio.file.Path appeared = tempDir.toPath().resolve("kits").resolve("race.yml");
             byte[] operator = "icon: CHEST\nitems: \"operator-items\"\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            KitServiceImpl racing = new KitServiceImpl(plugin, config) {
+            KitServiceImpl racing = new KitServiceImpl(plugin, config, clock, messages, catalogue, ownedScheduler) {
                 @Override
                 public String serializeItems(ItemStack[] items) {
                     try {
@@ -4006,7 +4058,7 @@ class KitServiceImplTest {
             java.nio.file.Path appeared = tempDir.toPath().resolve("kits").resolve("late.yml");
             byte[] operator = "icon: CHEST\nitems: \"operator-items\"\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
             int[] listings = {0};
-            KitServiceImpl racing = spy(new KitServiceImpl(plugin, config) {
+            KitServiceImpl racing = spy(new KitServiceImpl(plugin, config, clock, messages, catalogue, ownedScheduler) {
                 @Override
                 File[] listKitFiles(File folder) {
                     File[] listed = super.listKitFiles(folder);
@@ -4422,13 +4474,13 @@ class KitServiceImplTest {
             when(player.performCommand("warp vip")).thenReturn(false);
             KitService.ClaimResult result;
             try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
-                BukkitScheduler scheduler = consoleScheduler(bukkit);
+                TaskContext scheduler = consoleScheduler(bukkit);
                 result = spyService.claimKit(player, "reward");
                 runDeferredTask(scheduler);
             }
 
             assertClaimedAndRecorded(result);
-            verify(player).sendMessage(ChatColor.RED + String.format(zh("kits.claim.reward_command_failed"), "warp vip"));
+            verify(player).sendMessage(Component.text(String.format(zh("kits.claim.reward_command_failed"), "warp vip"), NamedTextColor.RED));
             verify(mockLogger).warn(String.format(zh("kits.log.player_reward_command_failed"),
                     "reward", "warp vip", "TestPlayer"));
         }
@@ -4441,13 +4493,13 @@ class KitServiceImplTest {
             when(player.performCommand("spawn")).thenReturn(true);
             KitService.ClaimResult result;
             try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
-                BukkitScheduler scheduler = consoleScheduler(bukkit);
+                TaskContext scheduler = consoleScheduler(bukkit);
                 result = spyService.claimKit(player, "reward");
                 runDeferredTask(scheduler);
             }
 
             assertClaimedAndRecorded(result);
-            verify(player).sendMessage(ChatColor.RED + String.format(zh("kits.claim.reward_command_failed"), "warp vip"));
+            verify(player).sendMessage(Component.text(String.format(zh("kits.claim.reward_command_failed"), "warp vip"), NamedTextColor.RED));
             verify(player).performCommand("spawn");
         }
 
@@ -4459,7 +4511,7 @@ class KitServiceImplTest {
             org.bukkit.command.CommandException consoleFailure = new org.bukkit.command.CommandException("console boom");
             when(player.performCommand("warp vip")).thenThrow(playerFailure);
             try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
-                BukkitScheduler scheduler = consoleScheduler(bukkit);
+                TaskContext scheduler = consoleScheduler(bukkit);
                 bukkit.when(() -> Bukkit.dispatchCommand(any(), eq("broken"))).thenThrow(consoleFailure);
 
                 spyService.claimKit(player, "reward");
@@ -4478,13 +4530,13 @@ class KitServiceImplTest {
             rewardKit(Collections.singletonList("spawn"), null);
             when(player.performCommand("spawn")).thenReturn(true);
             try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
-                BukkitScheduler scheduler = consoleScheduler(bukkit);
+                TaskContext scheduler = consoleScheduler(bukkit);
                 assertClaimedAndRecorded(spyService.claimKit(player, "reward"));
                 runDeferredTask(scheduler);
             }
 
             verify(player).performCommand("spawn");
-            verify(player, never()).sendMessage(anyString());
+            verify(player, never()).sendMessage(any(Component.class));
             verify(mockLogger, never()).warn(anyString());
         }
 
@@ -4493,7 +4545,7 @@ class KitServiceImplTest {
         void refusedConsoleCommandIsLoggedWhenItRuns() throws Exception {
             rewardKit(null, Collections.singletonList("lp user {player} parent add vip"));
             try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
-                BukkitScheduler scheduler = consoleScheduler(bukkit);
+                TaskContext scheduler = consoleScheduler(bukkit);
                 bukkit.when(() -> Bukkit.dispatchCommand(any(), eq("lp user TestPlayer parent add vip"))).thenReturn(false);
 
                 assertClaimedAndRecorded(spyService.claimKit(player, "reward"));
@@ -4511,7 +4563,7 @@ class KitServiceImplTest {
         void throwingConsoleCommandIsLogged() throws Exception {
             rewardKit(null, Collections.singletonList("broken"));
             try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
-                BukkitScheduler scheduler = consoleScheduler(bukkit);
+                TaskContext scheduler = consoleScheduler(bukkit);
                 bukkit.when(() -> Bukkit.dispatchCommand(any(), eq("broken")))
                         .thenThrow(new org.bukkit.command.CommandException("boom"));
 
@@ -4528,7 +4580,7 @@ class KitServiceImplTest {
         void acceptedConsoleCommandLogsNothing() throws Exception {
             rewardKit(null, Collections.singletonList("say hi"));
             try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
-                BukkitScheduler scheduler = consoleScheduler(bukkit);
+                TaskContext scheduler = consoleScheduler(bukkit);
                 bukkit.when(() -> Bukkit.dispatchCommand(any(), eq("say hi"))).thenReturn(true);
 
                 spyService.claimKit(player, "reward");
@@ -4542,17 +4594,13 @@ class KitServiceImplTest {
         @DisplayName("console commands that cannot be scheduled are logged, not dropped silently")
         void unscheduledConsoleCommandsAreLogged() throws Exception {
             rewardKit(null, Arrays.asList("say one", "say two"));
-            try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
-                PluginManager pluginManager = mock(PluginManager.class);
-                bukkit.when(Bukkit::getPluginManager).thenReturn(pluginManager);
-                when(pluginManager.getPlugin("UltiTools")).thenReturn(null);
+            var retired = new IllegalStateException("owner was retired before the next tick");
+            when(handle.completion()).thenReturn(CompletableFuture.failedFuture(retired));
+            assertClaimedAndRecorded(spyService.claimKit(player, "reward"));
 
-                assertClaimedAndRecorded(spyService.claimKit(player, "reward"));
-            }
-
-            verify(mockLogger).warn(String.format(zh("kits.log.console_reward_command_failed"),
+            verify(mockLogger).warn(retired, String.format(zh("kits.log.console_reward_command_failed"),
                     "reward", "say one", "TestPlayer"));
-            verify(mockLogger).warn(String.format(zh("kits.log.console_reward_command_failed"),
+            verify(mockLogger).warn(retired, String.format(zh("kits.log.console_reward_command_failed"),
                     "reward", "say two", "TestPlayer"));
         }
 
@@ -4562,11 +4610,11 @@ class KitServiceImplTest {
             rewardKit(null, Arrays.asList("broken schedule", "say two"));
             RuntimeException schedulingFailure = new RuntimeException("scheduler rejected the task");
             try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
-                BukkitScheduler scheduler = consoleScheduler(bukkit);
+                TaskContext scheduler = consoleScheduler(bukkit);
                 // UltiTools is registered (consoleScheduler's own plugin lookup succeeds), but the
                 // scheduler itself refuses every task -- as it does for a plugin that is registered but
                 // disabled -- so runTask throws before the task it would have run ever exists.
-                doThrow(schedulingFailure).when(scheduler).runTask(any(Plugin.class), any(Runnable.class));
+                doThrow(schedulingFailure).when(scheduler).runLater(eq(Duration.ofMillis(50)), any(Runnable.class));
 
                 assertClaimedAndRecorded(spyService.claimKit(player, "reward"));
             }
@@ -4586,13 +4634,13 @@ class KitServiceImplTest {
             rewardKit(Arrays.asList("warp vip", "msg {player} hi"), null);
             when(player.performCommand(anyString())).thenReturn(true);
             try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
-                BukkitScheduler scheduler = consoleScheduler(bukkit);
+                TaskContext scheduler = consoleScheduler(bukkit);
 
                 assertClaimedAndRecorded(spyService.claimKit(player, "reward"));
 
                 // The claim has returned - the browser's click handler is about to finish - and no command ran.
                 verify(player, never()).performCommand(anyString());
-                verify(scheduler, times(2)).runTask(any(Plugin.class), any(Runnable.class));
+                verify(scheduler, times(2)).runLater(eq(Duration.ofMillis(50)), any(Runnable.class));
 
                 runDeferredTask(scheduler);
             }
@@ -4609,7 +4657,7 @@ class KitServiceImplTest {
             List<String> ran = new ArrayList<>();
             when(player.performCommand(anyString())).thenAnswer(inv -> ran.add("player:" + inv.getArgument(0)));
             try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
-                BukkitScheduler scheduler = consoleScheduler(bukkit);
+                TaskContext scheduler = consoleScheduler(bukkit);
                 bukkit.when(() -> Bukkit.dispatchCommand(any(), anyString()))
                         .thenAnswer(inv -> ran.add("console:" + inv.getArgument(1)));
 
@@ -4627,7 +4675,7 @@ class KitServiceImplTest {
             rewardKit(Arrays.asList("warp vip", "spawn"), null);
             when(player.performCommand(anyString())).thenReturn(true);
             try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
-                BukkitScheduler scheduler = consoleScheduler(bukkit);
+                TaskContext scheduler = consoleScheduler(bukkit);
                 assertClaimedAndRecorded(spyService.claimKit(player, "reward"));
                 when(player.isOnline()).thenReturn(false); // the client disconnected before the next tick
 
@@ -4645,20 +4693,16 @@ class KitServiceImplTest {
         @DisplayName("player commands that cannot be scheduled are reported to the player and logged, not dropped silently")
         void unscheduledPlayerCommandsAreReported() throws Exception {
             rewardKit(Arrays.asList("warp vip", "spawn"), null);
-            try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
-                PluginManager pluginManager = mock(PluginManager.class);
-                bukkit.when(Bukkit::getPluginManager).thenReturn(pluginManager);
-                when(pluginManager.getPlugin("UltiTools")).thenReturn(null);
-
-                assertClaimedAndRecorded(spyService.claimKit(player, "reward"));
-            }
+            var retired = new IllegalStateException("owner was retired before the next tick");
+            when(handle.completion()).thenReturn(CompletableFuture.failedFuture(retired));
+            assertClaimedAndRecorded(spyService.claimKit(player, "reward"));
 
             verify(player, never()).performCommand(anyString());
-            verify(player).sendMessage(ChatColor.RED + String.format(zh("kits.claim.reward_command_failed"), "warp vip"));
-            verify(player).sendMessage(ChatColor.RED + String.format(zh("kits.claim.reward_command_failed"), "spawn"));
-            verify(mockLogger).warn(String.format(zh("kits.log.player_reward_command_failed"),
+            verify(player).sendMessage(Component.text(String.format(zh("kits.claim.reward_command_failed"), "warp vip"), NamedTextColor.RED));
+            verify(player).sendMessage(Component.text(String.format(zh("kits.claim.reward_command_failed"), "spawn"), NamedTextColor.RED));
+            verify(mockLogger).warn(retired, String.format(zh("kits.log.player_reward_command_failed"),
                     "reward", "warp vip", "TestPlayer"));
-            verify(mockLogger).warn(String.format(zh("kits.log.player_reward_command_failed"),
+            verify(mockLogger).warn(retired, String.format(zh("kits.log.player_reward_command_failed"),
                     "reward", "spawn", "TestPlayer"));
         }
 
@@ -4668,8 +4712,8 @@ class KitServiceImplTest {
             rewardKit(Arrays.asList("warp vip", "spawn"), null);
             RuntimeException schedulingFailure = new RuntimeException("scheduler rejected the task");
             try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
-                BukkitScheduler scheduler = consoleScheduler(bukkit);
-                doThrow(schedulingFailure).when(scheduler).runTask(any(Plugin.class), any(Runnable.class));
+                TaskContext scheduler = consoleScheduler(bukkit);
+                doThrow(schedulingFailure).when(scheduler).runLater(eq(Duration.ofMillis(50)), any(Runnable.class));
 
                 assertClaimedAndRecorded(spyService.claimKit(player, "reward"));
             }
@@ -4680,20 +4724,19 @@ class KitServiceImplTest {
                     "reward", "spawn", "TestPlayer"));
         }
 
-        private BukkitScheduler consoleScheduler(MockedStatic<Bukkit> bukkit) {
+        private TaskContext consoleScheduler(MockedStatic<Bukkit> bukkit) {
             PluginManager pluginManager = mock(PluginManager.class);
             Plugin ultiTools = mock(Plugin.class);
-            BukkitScheduler scheduler = mock(BukkitScheduler.class);
+            TaskContext scheduler = global;
             bukkit.when(Bukkit::getPluginManager).thenReturn(pluginManager);
             when(pluginManager.getPlugin("UltiTools")).thenReturn(ultiTools);
-            bukkit.when(Bukkit::getScheduler).thenReturn(scheduler);
             return scheduler;
         }
 
         /** Runs every task scheduled so far, in the order it was scheduled, as the next tick does. */
-        private void runDeferredTask(BukkitScheduler scheduler) {
+        private void runDeferredTask(TaskContext scheduler) {
             ArgumentCaptor<Runnable> task = ArgumentCaptor.forClass(Runnable.class);
-            verify(scheduler, atLeastOnce()).runTask(any(Plugin.class), task.capture());
+            verify(scheduler, atLeastOnce()).runLater(eq(Duration.ofMillis(50)), task.capture());
             for (Runnable r : task.getAllValues()) {
                 r.run();
             }
@@ -4736,17 +4779,16 @@ class KitServiceImplTest {
 
             try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
                 PluginManager pluginManager = mock(PluginManager.class);
-                BukkitScheduler scheduler = mock(BukkitScheduler.class);
+                TaskContext scheduler = global;
                 bukkit.when(Bukkit::getPluginManager).thenReturn(pluginManager);
                 when(pluginManager.getPlugin("UltiTools")).thenReturn(mock(Plugin.class));
-                bukkit.when(Bukkit::getScheduler).thenReturn(scheduler);
 
                 spyService.claimKit(player, "cmdkit");
 
                 // Scheduled for the next tick (UltiKits/UltiKits#41), then run in list order.
                 verify(player, never()).performCommand(anyString());
                 ArgumentCaptor<Runnable> tasks = ArgumentCaptor.forClass(Runnable.class);
-                verify(scheduler, times(2)).runTask(any(Plugin.class), tasks.capture());
+                verify(scheduler, times(2)).runLater(eq(Duration.ofMillis(50)), tasks.capture());
                 tasks.getAllValues().forEach(Runnable::run);
             }
 
@@ -4775,15 +4817,14 @@ class KitServiceImplTest {
             try (MockedStatic<Bukkit> mockedBukkit = mockStatic(Bukkit.class)) {
                 PluginManager pluginManager = mock(PluginManager.class);
                 Plugin ultiToolsPlugin = mock(Plugin.class);
-                BukkitScheduler scheduler = mock(BukkitScheduler.class);
+                TaskContext scheduler = global;
 
                 mockedBukkit.when(Bukkit::getPluginManager).thenReturn(pluginManager);
                 when(pluginManager.getPlugin("UltiTools")).thenReturn(ultiToolsPlugin);
-                mockedBukkit.when(Bukkit::getScheduler).thenReturn(scheduler);
 
                 spyService.claimKit(player, "consolekit");
 
-                verify(scheduler).runTask(eq(ultiToolsPlugin), any(Runnable.class));
+                verify(scheduler).runLater(eq(Duration.ofMillis(50)), any(Runnable.class));
             }
         }
 
@@ -4877,11 +4918,11 @@ class KitServiceImplTest {
             try (MockedStatic<Bukkit> mockedBukkit = mockStatic(Bukkit.class)) {
                 PluginManager pluginManager = mock(PluginManager.class);
                 mockedBukkit.when(Bukkit::getPluginManager).thenReturn(pluginManager);
-                when(pluginManager.getPlugin("UltiTools")).thenReturn(null);
+                when(ownedScheduler.global()).thenReturn(null);
 
                 spyService.claimKit(player, "noplugin");
 
-                mockedBukkit.verify(Bukkit::getScheduler, never());
+                verifyNoInteractions(global);
             }
         }
 
@@ -4909,15 +4950,14 @@ class KitServiceImplTest {
             try (MockedStatic<Bukkit> mockedBukkit = mockStatic(Bukkit.class)) {
                 PluginManager pluginManager = mock(PluginManager.class);
                 Plugin ultiToolsPlugin = mock(Plugin.class);
-                BukkitScheduler scheduler = mock(BukkitScheduler.class);
+                TaskContext scheduler = global;
 
                 mockedBukkit.when(Bukkit::getPluginManager).thenReturn(pluginManager);
                 when(pluginManager.getPlugin("UltiTools")).thenReturn(ultiToolsPlugin);
-                mockedBukkit.when(Bukkit::getScheduler).thenReturn(scheduler);
 
                 spyService.claimKit(player, "conrep");
 
-                verify(scheduler, times(2)).runTask(eq(ultiToolsPlugin), any(Runnable.class));
+                verify(scheduler, times(2)).runLater(eq(Duration.ofMillis(50)), any(Runnable.class));
             }
         }
     }
@@ -4952,7 +4992,7 @@ class KitServiceImplTest {
                     .uuid(UUID.randomUUID().toString())
                     .playerUuid("00000000-0000-0000-0000-000000000001")
                     .kitName("Starter")
-                    .lastClaim(System.currentTimeMillis())
+                    .lastClaim(clock.millis())
                     .claimCount(1)
                     .build();
 
@@ -4970,7 +5010,7 @@ class KitServiceImplTest {
                     .uuid(UUID.randomUUID().toString())
                     .playerUuid("00000000-0000-0000-0000-000000000001")
                     .kitName("vip")
-                    .lastClaim(System.currentTimeMillis())
+                    .lastClaim(clock.millis())
                     .claimCount(1)
                     .build();
 
@@ -5080,9 +5120,9 @@ class KitServiceImplTest {
         void updateClaimDataSetsCurrentTime() {
             when(mockQuery.list()).thenReturn(Collections.emptyList());
 
-            long before = System.currentTimeMillis();
+            long before = clock.millis();
             service.updateClaimData(UUID.fromString("00000000-0000-0000-0000-000000000001"), "test");
-            long after = System.currentTimeMillis();
+            long after = clock.millis();
 
             ArgumentCaptor<KitClaimData> captor = ArgumentCaptor.forClass(KitClaimData.class);
             verify(mockClaimOperator).insert(captor.capture());
@@ -5130,7 +5170,7 @@ class KitServiceImplTest {
                     .isEqualTo(KitService.SaveResult.SUCCESS);
 
             assertThat(YamlConfiguration.loadConfiguration(kitFile).contains("displayName")).isFalse();
-            when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer("en"));
+            catalogue.language("en");
             assertThat(service.parseKitFile(kitFile).getDisplayName())
                     .isEqualTo("&7" + CatalogueText.entries("en").get("kits.kit.default_display_name"));
         }
@@ -5252,7 +5292,7 @@ class KitServiceImplTest {
 
         @BeforeEach
         void setUp() {
-            when(plugin.i18n(anyString())).thenAnswer(CatalogueText.answer("en"));
+            catalogue.language("en");
             new File(tempDir, "kits").mkdirs();
             service = createService();
             // Constructing the service logged its own "no kit files" lines; the tests read only what follows.
@@ -5571,7 +5611,7 @@ class KitServiceImplTest {
     class ExampleKitLanguageTests {
 
         private YamlConfiguration firstStartExample(String language) {
-            when(plugin.getLanguageCode()).thenReturn(language);
+            catalogue.language(language);
             service = createService();
             File example = new File(tempDir, "kits/starter.yml");
             assertThat(example).as("the example kit was copied at first start").exists();
@@ -5615,7 +5655,7 @@ class KitServiceImplTest {
             assertThat(kitsFolder.mkdirs()).isTrue();
             File own = new File(kitsFolder, "own.yml");
             Files.write(own.toPath(), "displayName: \"&fOwn\"\n".getBytes(StandardCharsets.UTF_8));
-            when(plugin.getLanguageCode()).thenReturn("en");
+            catalogue.language("en");
 
             service = createService();
 
@@ -5839,7 +5879,10 @@ class KitServiceImplTest {
             writer.write("icon: CHEST\n");
             writer.close();
             // Any exception inside the parse lands in the same catch; this one is the cheapest to cause.
-            when(plugin.i18n("kits.kit.default_display_name")).thenThrow(new IllegalStateException("boom"));
+            messages = spy(messages);
+            doThrow(new IllegalStateException("boom")).when(messages).key("kits.kit.default_display_name");
+            service = createService();
+            clearInvocations(mockLogger);
 
             assertThat(service.parseKitFile(kitFile)).isNull();
 

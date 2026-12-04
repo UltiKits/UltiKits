@@ -2,7 +2,8 @@ name: UltiTools-Kits
 version: '${project.version}'
 main: com.ultikits.plugins.kits.UltiKits
 base-package: com.ultikits.plugins.kits
-api-version: 640
+api-version: 710
+source-language: zh
 identify-string: ultikits.kits
 authors: [ wisdomme ]
 softdepend: [ PlaceholderAPI, Vault ]

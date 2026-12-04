@@ -10,9 +10,15 @@ import com.ultikits.ultitools.config.OperatorFiles;
 import com.ultikits.ultitools.exceptions.DataAccessException;
 import com.ultikits.ultitools.interfaces.DataOperator;
 import com.ultikits.ultitools.interfaces.impl.logger.PluginLogger;
+import com.ultikits.ultitools.scheduling.Scheduler;
+import com.ultikits.ultitools.text.Arg;
+import com.ultikits.ultitools.text.LocaleResolver;
+import com.ultikits.ultitools.text.Messages;
 import com.ultikits.ultitools.utils.EconomyUtils;
+import net.kyori.adventure.audience.Audience;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -22,7 +28,7 @@ import org.bukkit.util.io.BukkitObjectInputStream;
 import org.bukkit.util.io.BukkitObjectOutputStream;
 import org.yaml.snakeyaml.external.biz.base64Coder.Base64Coder;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 import java.io.*;
 import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
@@ -35,6 +41,8 @@ import java.nio.file.LinkOption;
 import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
+import java.time.Clock;
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -58,6 +66,10 @@ public class KitServiceImpl implements KitService {
      * 模块的实时配置对象（而非取值快照）；{@code /ul reload} 会把文件重新读入同一个实例。
      */
     private final KitsConfig config;
+    private final Clock clock;
+    private final Messages messages;
+    private final LocaleResolver locales;
+    private final Scheduler scheduler;
     private final PluginLogger logger;
     private final Map<String, KitDefinition> kits = new LinkedHashMap<>();
     /**
@@ -91,13 +103,22 @@ public class KitServiceImpl implements KitService {
         INVENTORY_MAX
     }
 
-    public KitServiceImpl(UltiToolsPlugin plugin, KitsConfig config) {
+    public KitServiceImpl(UltiToolsPlugin plugin, KitsConfig config, Clock clock, Messages messages,
+                          LocaleResolver locales, Scheduler scheduler) {
         this.plugin = plugin;
         this.config = config;
+        this.clock = clock;
+        this.messages = messages;
+        this.locales = locales;
+        this.scheduler = scheduler;
         this.logger = plugin.getLogger();
         this.claimOperator = plugin.getDataOperator(KitClaimData.class);
         this.emptySlotCapacity = probeRunningServer();
         loadKits();
+    }
+
+    private String logText(String key, Arg... args) {
+        return PlainTextComponentSerializer.plainText().serialize(messages.render(messages.key(key), Audience.empty(), args));
     }
 
     @Override
@@ -113,7 +134,7 @@ public class KitServiceImpl implements KitService {
 
         File[] files = kitsFolder.listFiles((dir, name) -> name.endsWith(".yml"));
         if (files == null || files.length == 0) {
-            logger.warn(plugin.i18n("kits.log.no_kit_files"));
+            logger.warn(logText("kits.log.no_kit_files"));
             return;
         }
 
@@ -136,13 +157,11 @@ public class KitServiceImpl implements KitService {
         for (Map.Entry<String, List<File>> entry : filesByKit.entrySet()) {
             File loaded = loadedFrom.get(entry.getKey());
             if (entry.getValue().size() > 1 && loaded != null) {
-                logger.warn(String.format(plugin.i18n("kits.log.kit_file_conflict"),
-                        kitsFolder.getAbsolutePath(), entry.getKey(),
-                        String.join(", ", fileNames(entry.getValue())), loaded.getName()));
+                logger.warn(logText("kits.log.kit_file_conflict", Arg.string("folder", String.valueOf(kitsFolder.getAbsolutePath())), Arg.string("kit", String.valueOf(entry.getKey())), Arg.string("files", String.valueOf(String.join(", ", fileNames(entry.getValue())))), Arg.string("loaded", String.valueOf(loaded.getName()))));
             }
         }
 
-        logger.info(String.format(plugin.i18n("kits.log.loaded_count"), loadedCount));
+        logger.info(logText("kits.log.loaded_count", Arg.number("count", loadedCount)));
     }
 
     @Override
@@ -261,8 +280,7 @@ public class KitServiceImpl implements KitService {
         if (kitFiles == null) {
             // The folder could not be listed, which is not the same as "no file": the kit's file may
             // still be there and load again on the next reload.
-            logger.warn(String.format(plugin.i18n("kits.log.kits_folder_unreadable"), kitsFolder().getAbsolutePath(),
-                    normalizedName));
+            logger.warn(logText("kits.log.kits_folder_unreadable", Arg.string("folder", String.valueOf(kitsFolder().getAbsolutePath())), Arg.string("kit", String.valueOf(normalizedName))));
             return DeleteResult.FILE_NOT_DELETED;
         }
         if (kitFiles.size() > 1) {
@@ -280,7 +298,7 @@ public class KitServiceImpl implements KitService {
                 // Any other reason is a failure. The delete reports it; no existence check is asked
                 // afterwards, because in a folder the server may list but not search File#exists
                 // answers false for a file that is still there.
-                logger.warn(String.format(plugin.i18n("kits.log.delete_file_failed"), kitFile.getAbsolutePath()));
+                logger.warn(logText("kits.log.delete_file_failed", Arg.string("file", String.valueOf(kitFile.getAbsolutePath()))));
                 survived = true;
             }
         }
@@ -428,13 +446,23 @@ public class KitServiceImpl implements KitService {
      */
     @Override
     public SaveResult saveKitItems(String kitName, ItemStack[] items) {
+        return saveKitItems(kitName, items, null, false);
+    }
+
+    @Override
+    public SaveResult saveKitItems(String kitName, ItemStack[] items, @Nullable OperatorFiles.Snapshot source) {
+        return saveKitItems(kitName, items, source, true);
+    }
+
+    private SaveResult saveKitItems(String kitName, ItemStack[] items, @Nullable OperatorFiles.Snapshot source,
+                                    boolean againstEditorSnapshot) {
         if (!config.isEnabled()) {
             return SaveResult.SYSTEM_DISABLED;
         }
 
         KitDefinition kit = getKit(kitName);
         if (kit == null) {
-            return SaveResult.FAILED;
+            return againstEditorSnapshot ? SaveResult.FILE_CHANGED_ON_DISK : SaveResult.FAILED;
         }
 
         // Filter out null/air items
@@ -451,7 +479,16 @@ public class KitServiceImpl implements KitService {
         if (!conflictingFiles(kit.getName()).isEmpty()) {
             return SaveResult.FILE_CONFLICT;
         }
-        return writeItems(kit, serialized);
+        OperatorFiles.Snapshot current = kit.getLoadedFrom();
+        if (againstEditorSnapshot && !sameSource(source, current)) {
+            return SaveResult.FILE_CHANGED_ON_DISK;
+        }
+        return writeItems(kit, serialized, againstEditorSnapshot ? source : current);
+    }
+
+    private static boolean sameSource(@Nullable OperatorFiles.Snapshot source, @Nullable OperatorFiles.Snapshot current) {
+        return source == current || (source != null && current != null && source.getFile().equals(current.getFile())
+                && source.getFingerprint().equals(current.getFingerprint()));
     }
 
     /**
@@ -459,17 +496,14 @@ public class KitServiceImpl implements KitService {
      * nothing else (see {@link #saveKitItems}). The live kit takes the new items only when the file did:
      * after any other outcome the editor reports it, so a claim must still hand out what the file holds.
      */
-    private SaveResult writeItems(KitDefinition kit, String serialized) {
+    private SaveResult writeItems(KitDefinition kit, String serialized, @Nullable OperatorFiles.Snapshot loadedFrom) {
         String name = kit.getName();
-        OperatorFiles.Snapshot loadedFrom = kit.getLoadedFrom();
         if (loadedFrom == null) {
             // Keep the load-time reason: a later read cannot tell why the original snapshot was missing.
             if (kit instanceof LoadedKitDefinition && ((LoadedKitDefinition) kit).invalidUtf8) {
-                logger.warn(String.format(plugin.i18n("kits.log.save_invalid_utf8"), name,
-                        kitsFolder().getAbsolutePath()));
+                logger.warn(logText("kits.log.save_invalid_utf8", Arg.string("kit", String.valueOf(name)), Arg.string("folder", String.valueOf(kitsFolder().getAbsolutePath()))));
             } else {
-                logger.warn(String.format(plugin.i18n("kits.log.save_unread_file"), name,
-                        kitsFolder().getAbsolutePath()));
+                logger.warn(logText("kits.log.save_unread_file", Arg.string("kit", String.valueOf(name)), Arg.string("folder", String.valueOf(kitsFolder().getAbsolutePath()))));
             }
             return SaveResult.REFUSED;
         }
@@ -477,8 +511,7 @@ public class KitServiceImpl implements KitService {
         // kit, and one that several files define has no single file to write.
         List<File> files = kitFilesOf(name);
         if (files == null) {
-            logger.error(String.format(plugin.i18n("kits.log.kits_folder_unreadable_save"),
-                    kitsFolder().getAbsolutePath(), name));
+            logger.error(logText("kits.log.kits_folder_unreadable_save", Arg.string("folder", String.valueOf(kitsFolder().getAbsolutePath())), Arg.string("kit", String.valueOf(name))));
             return SaveResult.FAILED;
         }
         if (files.size() > 1) {
@@ -492,8 +525,7 @@ public class KitServiceImpl implements KitService {
             result = unsupported == null ? CrashSafeYamlFiles.write(loadedFrom, edit)
                     : OperatorFiles.write(loadedFrom, edit);
         } catch (IOException e) {
-            logger.error(String.format(plugin.i18n("kits.log.save_file_failed"), name,
-                    e.getClass().getSimpleName() + ": " + e.getMessage()));
+            logger.error(logText("kits.log.save_file_failed", Arg.string("kit", String.valueOf(name)), Arg.string("reason", String.valueOf(e.getClass().getSimpleName() + ": " + e.getMessage()))));
             return SaveResult.FAILED;
         }
         switch (result) {
@@ -550,19 +582,19 @@ public class KitServiceImpl implements KitService {
     @Nullable
     private String unsupportedAttributes(Path path) throws IOException {
         if (Files.getFileAttributeView(path, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS) != null) {
-            return plugin.i18n("kits.log.crash_safe_acl_unsupported");
+            return logText("kits.log.crash_safe_acl_unsupported");
         }
         PosixFileAttributeView view = Files.getFileAttributeView(path,
                 PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
         if (view == null) {
-            return plugin.i18n("kits.log.crash_safe_posix_unsupported");
+            return logText("kits.log.crash_safe_posix_unsupported");
         }
         view.readAttributes(); // A permission or I/O failure is not evidence of unsupported attributes.
         return null;
     }
 
     private void warnUnprotectedWrite(File file, String reason) {
-        logger.warn(String.format(plugin.i18n("kits.log.write_without_crash_safety"), file.getAbsolutePath(), reason));
+        logger.warn(logText("kits.log.write_without_crash_safety", Arg.string("file", String.valueOf(file.getAbsolutePath())), Arg.string("reason", String.valueOf(reason))));
     }
 
     /**
@@ -928,8 +960,7 @@ public class KitServiceImpl implements KitService {
         if (kit.isFree() || refund(player, kit.getPrice())) {
             return ClaimResult.NOT_RECORDED;
         }
-        logger.error(String.format(plugin.i18n("kits.log.refund_failed"), player.getName(), kit.getName(),
-                kit.getPrice()));
+        logger.error(logText("kits.log.refund_failed", Arg.string("player", String.valueOf(player.getName())), Arg.string("kit", String.valueOf(kit.getName())), Arg.string("price", String.valueOf(kit.getPrice()))));
         return ClaimResult.NOT_RECORDED_REFUND_FAILED;
     }
 
@@ -967,7 +998,7 @@ public class KitServiceImpl implements KitService {
             }
         }
         if (dropped) {
-            player.sendMessage(ChatColor.YELLOW + plugin.i18n("kits.claim.leftovers_dropped"));
+            messages.send(player, messages.key("kits.claim.leftovers_dropped"));
         }
     }
 
@@ -979,8 +1010,7 @@ public class KitServiceImpl implements KitService {
         if (!refusalWarnedKits.add(kit.getName())) {
             return;
         }
-        logger.warn(String.format(plugin.i18n("kits.log.payment_refused"), kit.getName(), player.getName(),
-                kit.getPrice()));
+        logger.warn(logText("kits.log.payment_refused", Arg.string("kit", String.valueOf(kit.getName())), Arg.string("player", String.valueOf(player.getName())), Arg.string("price", String.valueOf(kit.getPrice()))));
     }
 
     @Override
@@ -996,32 +1026,36 @@ public class KitServiceImpl implements KitService {
         }
 
         long cooldownEnd = claim.getLastClaim() + (kit.getCooldown() * 1000);
-        long remaining = cooldownEnd - System.currentTimeMillis();
+        long remaining = cooldownEnd - clock.millis();
         return Math.max(0, remaining);
     }
 
     @Override
     public String formatCooldown(long millis) {
+        return PlainTextComponentSerializer.plainText().serialize(formatCooldown(millis, Audience.empty()));
+    }
+
+    @Override
+    public Component formatCooldown(long millis, Audience viewer) {
         if (millis <= 0) {
-            return plugin.i18n("kits.status.available");
+            return messages.render(messages.key("kits.status.available"), viewer);
         }
 
         long hours = TimeUnit.MILLISECONDS.toHours(millis);
         long minutes = TimeUnit.MILLISECONDS.toMinutes(millis) % 60;
         long seconds = TimeUnit.MILLISECONDS.toSeconds(millis) % 60;
 
-        StringBuilder sb = new StringBuilder();
+        List<Component> parts = new ArrayList<>();
         if (hours > 0) {
-            sb.append(String.format(plugin.i18n("kits.cooldown.hours"), hours)).append(" ");
+            parts.add(messages.render(messages.key("kits.cooldown.hours"), viewer, Arg.number("count", hours)));
         }
         if (minutes > 0) {
-            sb.append(String.format(plugin.i18n("kits.cooldown.minutes"), minutes)).append(" ");
+            parts.add(messages.render(messages.key("kits.cooldown.minutes"), viewer, Arg.number("count", minutes)));
         }
-        if (seconds > 0 || sb.length() == 0) {
-            sb.append(String.format(plugin.i18n("kits.cooldown.seconds"), seconds));
+        if (seconds > 0 || parts.isEmpty()) {
+            parts.add(messages.render(messages.key("kits.cooldown.seconds"), viewer, Arg.number("count", seconds)));
         }
-
-        return sb.toString().trim();
+        return Component.join(net.kyori.adventure.text.JoinConfiguration.separator(Component.space()), parts);
     }
 
     @Override
@@ -1038,7 +1072,7 @@ public class KitServiceImpl implements KitService {
             dataOutput.close();
             return Base64Coder.encodeLines(outputStream.toByteArray());
         } catch (IOException e) {
-            logger.error(String.format(plugin.i18n("kits.log.serialize_failed"), e.getMessage()));
+            logger.error(logText("kits.log.serialize_failed", Arg.string("reason", String.valueOf(e.getMessage()))));
             return null;
         }
     }
@@ -1063,7 +1097,7 @@ public class KitServiceImpl implements KitService {
             dataInput.close();
             return items;
         } catch (IOException | ClassNotFoundException e) {
-            logger.error(String.format(plugin.i18n("kits.log.deserialize_failed"), e.getMessage()));
+            logger.error(logText("kits.log.deserialize_failed", Arg.string("reason", String.valueOf(e.getMessage()))));
             return null;
         }
     }
@@ -1101,7 +1135,7 @@ public class KitServiceImpl implements KitService {
             KitClaimData existing = getClaimData(playerUuid, kitName);
 
             if (existing != null) {
-                existing.setLastClaim(System.currentTimeMillis());
+                existing.setLastClaim(clock.millis());
                 existing.setClaimCount(existing.getClaimCount() + 1);
                 claimOperator.update(existing);
             } else {
@@ -1109,14 +1143,14 @@ public class KitServiceImpl implements KitService {
                         .uuid(UUID.randomUUID().toString())
                         .playerUuid(playerUuid.toString())
                         .kitName(kitName)
-                        .lastClaim(System.currentTimeMillis())
+                        .lastClaim(clock.millis())
                         .claimCount(1)
                         .build();
                 claimOperator.insert(claim);
             }
             return true;
         } catch (IllegalAccessException | DataAccessException e) {
-            logger.error(String.format(plugin.i18n("kits.log.claim_update_failed"), e.getMessage()));
+            logger.error(logText("kits.log.claim_update_failed", Arg.string("reason", String.valueOf(e.getMessage()))));
             return false;
         }
     }
@@ -1138,12 +1172,12 @@ public class KitServiceImpl implements KitService {
             return 0;
         }
         if (!(written instanceof Number)) {
-            logger.warn(String.format(plugin.i18n("kits.log.not_a_number"), kitName, key, written, 0));
+            logger.warn(logText("kits.log.not_a_number", Arg.string("kit", String.valueOf(kitName)), Arg.string("field", String.valueOf(key)), Arg.string("value", String.valueOf(written)), Arg.string("default_value", String.valueOf(0))));
             return 0;
         }
         double value = ((Number) written).doubleValue();
         if (value < 0) {
-            logger.warn(String.format(plugin.i18n("kits.log.negative_value"), kitName, key, written, 0));
+            logger.warn(logText("kits.log.negative_value", Arg.string("kit", String.valueOf(kitName)), Arg.string("field", String.valueOf(key)), Arg.string("value", String.valueOf(written)), Arg.string("default_value", String.valueOf(0))));
             return 0;
         }
         return value;
@@ -1171,11 +1205,12 @@ public class KitServiceImpl implements KitService {
             kit.setLoadedFrom(snapshot);
             String displayName = config.getString("displayName");
             if (displayName == null) {
-                kit.useCatalogueDisplayName("&7" + plugin.i18n("kits.kit.default_display_name"));
+                kit.useCatalogueDisplayName("&7" + logText("kits.kit.default_display_name"));
             } else {
                 kit.setDisplayName(displayName);
             }
             kit.setDescription(config.getStringList("description"));
+            kit.setDescriptionMissing(!config.contains("description"));
             String kitName = kitNameOf(file);
             kit.setPrice(nonNegativeNumber(kitName, "price", config));
             kit.setLevelRequired((int) nonNegativeNumber(kitName, "levelRequired", config));
@@ -1192,13 +1227,13 @@ public class KitServiceImpl implements KitService {
                 Material.valueOf(iconStr.toUpperCase());
                 kit.setIcon(iconStr.toUpperCase());
             } catch (IllegalArgumentException e) {
-                logger.warn(String.format(plugin.i18n("kits.log.invalid_icon"), file.getName(), iconStr));
+                logger.warn(logText("kits.log.invalid_icon", Arg.string("file", String.valueOf(file.getName())), Arg.string("icon", String.valueOf(iconStr))));
                 kit.setIcon("CHEST");
             }
 
             return kit;
         } catch (Exception e) {
-            logger.warn(String.format(plugin.i18n("kits.log.load_failed"), file.getName(), e.getMessage()));
+            logger.warn(logText("kits.log.load_failed", Arg.string("file", String.valueOf(file.getName())), Arg.string("reason", String.valueOf(e.getMessage()))));
             return null;
         }
     }
@@ -1233,8 +1268,7 @@ public class KitServiceImpl implements KitService {
             // A folder that cannot be listed gives no way to know whether a file already loads as the name.
             List<File> existing = kitFilesOf(name);
             if (existing == null) {
-                logger.error(String.format(plugin.i18n("kits.log.kits_folder_unreadable_save"),
-                        kitsFolder().getAbsolutePath(), name));
+                logger.error(logText("kits.log.kits_folder_unreadable_save", Arg.string("folder", String.valueOf(kitsFolder().getAbsolutePath())), Arg.string("kit", String.valueOf(name))));
                 return false;
             }
             if (!existing.isEmpty()) {
@@ -1242,8 +1276,7 @@ public class KitServiceImpl implements KitService {
             }
             File created = kitFileFor(name);
             if (created == null) {
-                logger.error(String.format(plugin.i18n("kits.log.kit_name_outside_folder"), name,
-                        kitsFolder().getAbsolutePath()));
+                logger.error(logText("kits.log.kit_name_outside_folder", Arg.string("kit", String.valueOf(name)), Arg.string("folder", String.valueOf(kitsFolder().getAbsolutePath()))));
                 return false;
             }
             Files.createDirectories(created.getAbsoluteFile().toPath().getParent());
@@ -1274,8 +1307,7 @@ public class KitServiceImpl implements KitService {
             kit.setLoadedFrom(readSnapshot(created));
             return true;
         } catch (IOException e) {
-            logger.error(String.format(plugin.i18n("kits.log.save_file_failed"), name,
-                    e.getClass().getSimpleName() + ": " + e.getMessage()));
+            logger.error(logText("kits.log.save_file_failed", Arg.string("kit", String.valueOf(name)), Arg.string("reason", String.valueOf(e.getClass().getSimpleName() + ": " + e.getMessage()))));
             return false;
         }
     }
@@ -1315,7 +1347,7 @@ public class KitServiceImpl implements KitService {
      */
     private void copyExampleKit(File folder) {
         ClassLoader loader = KitServiceImpl.class.getClassLoader();
-        String language = plugin.getLanguageCode();
+        String language = locales.forced().orElseGet(locales::fallback).getLanguage();
         String resource = EXAMPLE_KIT_FALLBACK;
         if (language != null && loader.getResource("kits/" + language + "/starter.yml") != null) {
             resource = "kits/" + language + "/starter.yml";
@@ -1326,7 +1358,7 @@ public class KitServiceImpl implements KitService {
                 Files.copy(is, exampleFile.toPath());
             }
         } catch (IOException e) {
-            logger.warn(String.format(plugin.i18n("kits.log.example_copy_failed"), e.getMessage()));
+            logger.warn(logText("kits.log.example_copy_failed", Arg.string("reason", String.valueOf(e.getMessage()))));
         }
     }
 
@@ -1355,15 +1387,10 @@ public class KitServiceImpl implements KitService {
         if (commands == null || commands.isEmpty()) {
             return;
         }
-        org.bukkit.plugin.Plugin ultiToolsPlugin = Bukkit.getPluginManager().getPlugin("UltiTools");
         for (String cmd : commands) {
             String processed = cmd.replace("{player}", player.getName());
-            if (ultiToolsPlugin == null) {
-                reportPlayerCommandNotRun(player, kit, processed, null);
-                continue;
-            }
             try {
-                Bukkit.getScheduler().runTask(ultiToolsPlugin, () -> {
+                scheduler.global().runLater(Duration.ofMillis(50), () -> {
                     // A player who disconnected since the claim cannot run a command: the executor would
                     // still accept it, so it would pass as run while nothing happened. Report it as not run.
                     if (!player.isOnline()) {
@@ -1374,6 +1401,10 @@ public class KitServiceImpl implements KitService {
                     if (!run.ran) {
                         reportPlayerCommandNotRun(player, kit, processed, run.thrown);
                     }
+                }).completion().exceptionally(failure -> {
+                    reportPlayerCommandNotRun(player, kit, processed,
+                            failure instanceof RuntimeException runtime ? runtime : new IllegalStateException(failure));
+                    return null;
                 });
             } catch (RuntimeException e) {
                 reportPlayerCommandNotRun(player, kit, processed, e);
@@ -1383,10 +1414,8 @@ public class KitServiceImpl implements KitService {
 
     private void reportPlayerCommandNotRun(Player player, KitDefinition kit, String processed,
                                            @Nullable RuntimeException thrown) {
-        player.sendMessage(ChatColor.RED + String.format(plugin.i18n("kits.claim.reward_command_failed"),
-                processed));
-        String message = String.format(plugin.i18n("kits.log.player_reward_command_failed"), kit.getName(),
-                processed, player.getName());
+        messages.send(player, messages.key("kits.claim.reward_command_failed"), Arg.string("command", processed));
+        String message = logText("kits.log.player_reward_command_failed", Arg.string("kit", String.valueOf(kit.getName())), Arg.string("command", String.valueOf(processed)), Arg.string("player", String.valueOf(player.getName())));
         if (thrown == null) {
             logger.warn(message);
         } else {
@@ -1417,19 +1446,17 @@ public class KitServiceImpl implements KitService {
             return;
         }
         String playerName = player.getName();
-        org.bukkit.plugin.Plugin ultiToolsPlugin = Bukkit.getPluginManager().getPlugin("UltiTools");
         for (String cmd : commands) {
             String processed = cmd.replace("{player}", playerName);
-            if (ultiToolsPlugin == null) {
-                logger.warn(consoleCommandFailure(kit, processed, playerName));
-                continue;
-            }
             try {
-                Bukkit.getScheduler().runTask(ultiToolsPlugin, () -> {
+                scheduler.global().runLater(Duration.ofMillis(50), () -> {
                     RewardRun run = RewardRun.of(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), processed));
                     if (!run.ran) {
                         run.log(logger, consoleCommandFailure(kit, processed, playerName));
                     }
+                }).completion().exceptionally(failure -> {
+                    logger.warn(failure, consoleCommandFailure(kit, processed, playerName));
+                    return null;
                 });
             } catch (RuntimeException e) {
                 logger.warn(e, consoleCommandFailure(kit, processed, playerName));
@@ -1438,8 +1465,7 @@ public class KitServiceImpl implements KitService {
     }
 
     private String consoleCommandFailure(KitDefinition kit, String command, String playerName) {
-        return String.format(plugin.i18n("kits.log.console_reward_command_failed"), kit.getName(), command,
-                playerName);
+        return logText("kits.log.console_reward_command_failed", Arg.string("kit", String.valueOf(kit.getName())), Arg.string("command", String.valueOf(command)), Arg.string("player", String.valueOf(playerName)));
     }
 
     /**

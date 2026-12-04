@@ -16,6 +16,8 @@ class StartupCompatibilityTest {
             "1.20.6, 6.4.0-SNAPSHOT, ALLOW",
             "1.21, 6.3.0, ALLOW",
             "1.21.11-R0.1-SNAPSHOT, 6.3.0, ALLOW",
+            "26.3.build.258-stable, 7.1.0, ALLOW",
+            "26.3.1.build.258-stable, 7.1.0, ALLOW",
             "1.20.6, 6.4.1, ALLOW",
             "1.20.6, 6.10.0, ALLOW",
             "1.20.6, 7.0.0, ALLOW",

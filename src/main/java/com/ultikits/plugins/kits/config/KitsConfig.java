@@ -12,14 +12,14 @@ import lombok.Setter;
 @ConfigEntity("config/config.yml")
 public class KitsConfig extends AbstractConfigEntity {
 
-    @ConfigEntry(path = "enabled", comment = "Enable kit system / 启用礼包系统")
+    @ConfigEntry(path = "enabled", comment = "{kits.config.enabled}")
     private boolean enabled = true;
 
-    @ConfigEntry(path = "click_cooldown_ms", comment = "GUI click debounce ms / GUI点击防抖毫秒数")
+    @ConfigEntry(path = "click_cooldown_ms", comment = "{kits.config.click_cooldown_ms}")
     @Range(min = 50, max = 5000)
     private int clickCooldownMs = 200;
 
-    @ConfigEntry(path = "kits_per_page", comment = "Kits per page in browser GUI / 每页礼包数量")
+    @ConfigEntry(path = "kits_per_page", comment = "{kits.config.kits_per_page}")
     @Range(min = 7, max = 28)
     private int kitsPerPage = 28;
 

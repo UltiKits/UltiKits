@@ -38,22 +38,21 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Files outside the test classpath are found from the project directory Surefire reports
  * ({@code basedir}), not from whatever directory the runner started in.
  */
-@DisplayName("Release metadata: api-version 640, identify-string and the README's framework floor")
+@DisplayName("Release metadata: api-version 710, identify-string and the README's framework floor")
 class PluginMetadataTest {
 
-    /** The UltiTools level this module needs: 6.4, encoded the way {@code api-version} encodes it. */
-    private static final int REQUIRED_API_VERSION = 640;
+    /** The UltiTools level this module needs: 7.1, encoded the way {@code api-version} encodes it. */
+    private static final int REQUIRED_API_VERSION = 710;
 
     /** The README's UltiTools-API badge, e.g. {@code UltiTools--API-6.4.0%2B-blue}. */
     private static final Pattern BADGE = Pattern.compile("UltiTools--API-(\\d+\\.\\d+\\.\\d+)(?:%2B|\\+)?-");
 
     /**
      * A minimum-version claim in prose: {@code 6.4.0+}, {@code 6.4.0 或更高版本}, {@code 6.4.0 or later}.
-     * Only major version 6 is read, which in these READMEs is always the framework (module versions are
-     * 1.x/2.x; Paper and Java are written with two components).
+     * Only framework major versions are read; Paper and Java are written with two components.
      */
     private static final Pattern MINIMUM_CLAIM =
-            Pattern.compile("\\b(6\\.\\d+\\.\\d+)(?:\\+|%2B|\\s*或更高|\\s+or (?:later|newer|higher))");
+            Pattern.compile("\\b((?:6|7)\\.\\d+\\.\\d+)(?:\\+|%2B|\\s*或更高|\\s+or (?:later|newer|higher))");
 
     private static YamlConfiguration shippedPluginYml() throws IOException {
         InputStream in = PluginMetadataTest.class.getClassLoader().getResourceAsStream("plugin.yml");
