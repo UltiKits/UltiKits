@@ -86,6 +86,21 @@ reward commands; the claim record, payment, and items already delivered are not 
 
 礼包领取成功后一刻才运行奖励命令。在此之前卸载 UltiKits 会取消尚未运行的命令；已写入的领取记录、扣款和已发物品不会回滚。
 
+A player who disconnects right after claiming, before that tick, may not get the reward commands. `playerCommands`
+do not run, and the server log gets a WARN naming the kit, the command and the player. `consoleCommands` still run,
+but a command aimed at a player who is no longer online usually does nothing; it is logged only when the server reports
+that it did not run. In both cases the claim stands: the claim record, payment, and items already delivered are not
+undone or refunded. The log records whether a command could be scheduled and whether the server reported that it did
+not run, not whether the player got the reward: a console command can run, give an offline player nothing and log
+nothing, and a command that could not be scheduled is logged although it never reached the server. Treat the log as
+a lead only; before giving owed rewards by hand, check what the player actually received.
+
+玩家领取后在这一刻之前立即下线时，奖励命令可能不生效。`playerCommands` 不会运行，服务器日志记录一条 WARN，写明礼包、
+命令和玩家；`consoleCommands` 仍会运行，但针对已下线玩家的命令通常不起作用，只有服务器报告命令未执行时才记日志。两种
+情况下领取都成立：已写入的领取记录、扣款和已发物品不撤销、不退款。日志记录的是命令能否调度、服务器是否报告未执行，
+而不是玩家是否拿到奖励：控制台命令可能照常运行、对离线玩家毫无效果却不留日志，而无法调度的命令根本没交给服务器也会
+记录。日志只能作为线索；手动补发前，请先核对玩家实际拿到了什么。
+
 On supported filesystems, explicit `/kits create` and editor Save actions use `CrashSafeYamlFiles`. A new kit is
 published as a complete file with permissions `0600` (only its owner can read/write it); an edit changes only `items`,
 preserving all unrelated bytes, the existing nine POSIX permission bits, owner and group. A semantic no-op does not
