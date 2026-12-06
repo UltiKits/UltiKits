@@ -7,7 +7,7 @@ A standalone kit/gift package module for UltiTools-API. Create, manage, and dist
 
 UltiTools-API 的独立礼包模块。支持创建、管理和分发物品礼包，集成经济系统、冷却时间、权限控制和 GUI 浏览。
 
-**Requires Paper 26.3, Java 25 and UltiTools-API 7.1.0 or later** (`api-version: 710`). / 需要 Paper 26.3、Java 25 和 UltiTools-API 7.1.0 或更高版本（`api-version: 710`）。
+**Requires UltiTools-API 7.1.0 or later** (`api-version: 710`). / 需要 UltiTools-API 7.1.0 或更高版本（`api-version: 710`）。
 
 Before upgrading, back up `kits/` and claim data. Do not rely on old servers reading items saved on Paper 26.3; restore the pre-upgrade backup if you roll back. Configured kit titles and lore still accept `&` colour codes. For customized translations, find the old text in [the migration table](docs/migration-6x-to-7x.md), then copy the translated value to `plugins/UltiTools/pluginConfig/UltiTools-Kits/messages/<locale>.yml` using its new key and MiniMessage syntax. Neither the old `lang/` entries nor their `%s` arguments are migrated automatically.
 
