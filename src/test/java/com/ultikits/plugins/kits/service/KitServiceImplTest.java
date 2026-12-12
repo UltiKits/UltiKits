@@ -2673,21 +2673,24 @@ class KitServiceImplTest {
         }
 
         @org.junit.jupiter.params.ParameterizedTest
-        @org.junit.jupiter.params.provider.ValueSource(longs = {
-                Long.MAX_VALUE / 1000, Long.MAX_VALUE / 1000 + 1, Long.MAX_VALUE
+        @org.junit.jupiter.params.provider.CsvSource({
+                // cooldown seconds, elapsed milliseconds, remaining milliseconds
+                "9223372036854775, 0, 9223372036854775000",
+                "9223372036854776, 0, 9223372036854775807",
+                "9223372036854775807, 0, 9223372036854775807",
+                "9223372036854776, 1000, 9223372036854775000"
         })
-        void largeCooldownBlocksRepeatClaim(long seconds) throws Exception {
+        void largeCooldownBlocksRepeatClaim(long seconds, long elapsed, long expected) throws Exception {
             KitDefinition kit = createTestKit("large");
             kit.setReBuyable(true);
             kit.setCooldown(seconds);
             injectKit(service, kit);
             KitClaimData claim = KitClaimData.builder()
                     .kitName(kit.getName())
-                    .lastClaim(clock.millis())
+                    .lastClaim(clock.millis() - elapsed)
                     .build();
             when(mockQuery.list()).thenReturn(Collections.singletonList(claim));
 
-            long expected = seconds > Long.MAX_VALUE / 1000 ? Long.MAX_VALUE : seconds * 1000;
             assertThat(service.getRemainingCooldown(player, kit)).isEqualTo(expected);
             assertThat(service.claimKit(player, kit.getName())).isEqualTo(KitService.ClaimResult.ON_COOLDOWN);
         }
