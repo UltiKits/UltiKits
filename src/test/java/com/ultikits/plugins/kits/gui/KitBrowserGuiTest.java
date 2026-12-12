@@ -186,7 +186,6 @@ class KitBrowserGuiTest {
         kit.setLevelRequired(15);
         when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
         when(kits.claimKit(player, kit.getName())).thenReturn(result);
-        when(kits.formatCooldown(0L, player)).thenReturn(Component.text("0s"));
         var session = open(0);
         click(0, ClickType.LEFT, InventoryAction.PICKUP_ALL);
         time.advanceTicks(3);

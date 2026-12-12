@@ -63,7 +63,10 @@ public final class KitMessages {
             case ON_COOLDOWN -> {
                 KitDefinition kit = browserKit == null ? service.getKit(name) : browserKit;
                 long remaining = kit == null ? 0 : service.getRemainingCooldown(player, kit);
-                messages.send(player, messages.key("kits.claim.on_cooldown"), Arg.component("remaining", service.formatCooldown(remaining, player)));
+                // The cooldown can expire after the refusal. Keep the reply a duration.
+                var duration = remaining > 0 ? service.formatCooldown(remaining, player)
+                        : messages.render(messages.key("kits.cooldown.seconds"), player, Arg.number("count", 0));
+                messages.send(player, messages.key("kits.claim.on_cooldown"), Arg.component("remaining", duration));
             }
             case INVENTORY_FULL -> messages.send(player, messages.key("kits.claim.inventory_full"));
             case EMPTY_KIT -> messages.send(player, messages.key("kits.claim.empty_kit"));

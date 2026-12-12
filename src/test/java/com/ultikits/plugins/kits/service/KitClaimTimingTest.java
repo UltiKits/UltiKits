@@ -2,6 +2,7 @@ package com.ultikits.plugins.kits.service;
 
 import com.ultikits.plugins.kits.UltiKits;
 import com.ultikits.plugins.kits.entity.KitClaimData;
+import com.ultikits.plugins.kits.text.KitMessages;
 import com.ultikits.ultitools.annotations.Autowired;
 import com.ultikits.ultitools.testkit.UltiToolsTest;
 import com.ultikits.ultitools.testkit.beans.BeanOverrides;
@@ -17,6 +18,7 @@ import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockbukkit.mockbukkit.ServerMock;
 
 import java.io.IOException;
@@ -30,6 +32,9 @@ import java.util.List;
 import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.spy;
 
 @UltiToolsTest(UltiKits.class)
 class KitClaimTimingTest {
@@ -40,10 +45,12 @@ class KitClaimTimingTest {
     private KitService kits;
     @Autowired
     private Messages messages;
+    @Autowired
+    private Clock clock;
 
     @ConfigureTestBeans
     static void freezeClock(BeanOverrides beans) {
-        beans.replace(UltiKits.class, Clock.class, Clock.fixed(NOW, ZoneOffset.UTC));
+        beans.replace(UltiKits.class, Clock.class, spy(Clock.fixed(NOW, ZoneOffset.UTC)));
     }
 
     @ParameterizedTest
@@ -64,6 +71,29 @@ class KitClaimTimingTest {
         assertThat(kits.formatCooldown(remaining, player)).isEqualTo(englishReference);
         assertThat(kits.claimKit(player, "clock")).isEqualTo(result);
         assertThat(player.getInventory().contains(Material.GOLDEN_APPLE)).isEqualTo(remaining == 0);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void refusalKeepsDurationWhenCooldownExpiresBeforeReply(boolean browser, ServerMock server) throws IOException {
+        var player = server.addPlayer();
+        fixture("clock", "cooldown: 1\nreBuyable: true\n");
+        plugin.getDataOperator(KitClaimData.class).insert(KitClaimData.builder()
+                .uuid(player.getUniqueId() + "_clock").playerUuid(player.getUniqueId().toString())
+                .kitName("clock").lastClaim(NOW.toEpochMilli() - 999).claimCount(1).build());
+
+        var result = kits.claimKit(player, "clock");
+        assertThat(result).isEqualTo(KitService.ClaimResult.ON_COOLDOWN);
+        doReturn(NOW.toEpochMilli() + 1).when(clock).millis();
+        try {
+            KitMessages.claim(messages, kits, player, "clock", browser ? kits.getKit("clock") : null, result);
+        } finally {
+            reset(clock);
+        }
+
+        assertThat(PlainTextComponentSerializer.plainText().serialize(player.nextComponentMessage()))
+                .contains("Kit on cooldown, remaining: 0s");
+        assertThat(player.getInventory().contains(Material.GOLDEN_APPLE)).isFalse();
     }
 
     @Test
