@@ -1367,8 +1367,8 @@ public class KitServiceImpl implements KitService {
      * each result when the deferred task runs it. {@code claimKit} is called from the kit browser's click
      * handler, and a reward command that is itself a module command now runs its body at dispatch
      * (UltiTools-Reborn#541): run inline, a command that opens another GUI would open it inside the
-     * {@code InventoryClickEvent} that Paper does not allow to open or close an inventory, and the
-     * browser's own {@code closeInventory()} after a success would then close it again (UltiKits/UltiKits#41).
+     * {@code InventoryClickEvent} that Paper does not allow to open or close an inventory. After a
+     * successful claim, the browser closes its session with {@code session.close()} (UltiKits/UltiKits#41).
      * Deferred, the claim has returned and the click has finished by the time the commands run, and the
      * commands still run in list order, before the console commands.
      * <p>
