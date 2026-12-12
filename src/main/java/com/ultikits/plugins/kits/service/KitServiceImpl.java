@@ -910,8 +910,9 @@ public class KitServiceImpl implements KitService {
      * propagates a third-party executor's {@code CommandException}) and one may open or close an
      * inventory, which the click that started this claim must be finished with first. A reward command that does not run is reported, not undone - the
      * maintainer's decision of 2026-09-27 (UltiKits/UltiKits#25): the claim keeps its record and its
-     * price, the player is told which reward did not run, and the console names the player, the kit
-     * and the command so an operator can make it good by hand.
+     * price. A warning names the player, the kit and the failed command so an operator can make it
+     * good by hand. The player is also told which command failed if it was to run as the player.
+     * Failures of commands run as the console are only logged.
      * <p>
      * What this order costs, as the decision accepted it: while the claim table cannot be written,
      * nobody can claim a kit; and if the refund fails too, the player has paid for nothing until an
@@ -922,6 +923,8 @@ public class KitServiceImpl implements KitService {
      * framework's storage contract and is not changed here.
      * <p>
      * 顺序：先扣款并检查结果，再写入领取记录（写入失败则退款并拒绝领取），然后发放物品，最后执行奖励命令。
+     * 命令失败时保留领取记录和扣款，并记录包含玩家、礼包和失败命令的警告，供管理员手动处理。
+     * 以玩家身份运行的命令失败时，还会告知玩家哪条命令失败。以控制台身份运行的命令失败时只记录警告。
      *
      * @return {@link ClaimResult#PAYMENT_FAILED} when the price could not be withdrawn,
      *         {@link ClaimResult#NOT_RECORDED} or {@link ClaimResult#NOT_RECORDED_REFUND_FAILED} when

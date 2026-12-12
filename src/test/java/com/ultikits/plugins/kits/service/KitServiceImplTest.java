@@ -4628,15 +4628,13 @@ class KitServiceImplTest {
         }
 
         @Test
-        @DisplayName("a console command whose scheduling itself throws is logged, not dropped silently, and a later command in the list still runs (UltiKits/UltiKits#39 review)")
+        @DisplayName("a console scheduling failure is logged and scheduling is still attempted for the next command (UltiKits/UltiKits#39)")
         void unschedulableConsoleCommandIsLoggedAndDoesNotAbortLaterCommands() throws Exception {
             rewardKit(null, Arrays.asList("broken schedule", "say two"));
             RuntimeException schedulingFailure = new RuntimeException("scheduler rejected the task");
             try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
                 TaskContext scheduler = consoleScheduler(bukkit);
-                // UltiTools is registered (consoleScheduler's own plugin lookup succeeds), but the
-                // scheduler itself refuses every task -- as it does for a plugin that is registered but
-                // disabled -- so runTask throws before the task it would have run ever exists.
+                // The global scheduler rejects every runLater call before creating a task.
                 doThrow(schedulingFailure).when(scheduler).runLater(eq(Duration.ofMillis(50)), any(Runnable.class));
 
                 assertClaimedAndRecorded(spyService.claimKit(player, "reward"));
@@ -4644,9 +4642,7 @@ class KitServiceImplTest {
 
             verify(mockLogger).warn(schedulingFailure, String.format(zh("kits.log.console_reward_command_failed"),
                     "reward", "broken schedule", "TestPlayer"));
-            // The first command's scheduling failure must not abort the loop before the second is even
-            // attempted -- it also throws here (the same stub applies to every runTask call), and is
-            // logged the same way rather than silently skipped.
+            // The second scheduling attempt hits the same stub and logs its own failure.
             verify(mockLogger).warn(schedulingFailure, String.format(zh("kits.log.console_reward_command_failed"),
                     "reward", "say two", "TestPlayer"));
         }
@@ -4820,7 +4816,7 @@ class KitServiceImplTest {
         }
 
         @Test
-        @DisplayName("claimKit executes console commands via Bukkit scheduler")
+        @DisplayName("claimKit schedules console commands on the global scheduler for the next tick")
         void executesConsoleCommands() throws Exception {
             KitDefinition kit = createTestKit("consolekit");
             kit.setItems("someBase64Data");
