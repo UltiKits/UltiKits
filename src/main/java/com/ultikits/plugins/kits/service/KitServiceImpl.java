@@ -30,6 +30,7 @@ import org.yaml.snakeyaml.external.biz.base64Coder.Base64Coder;
 
 import org.jetbrains.annotations.Nullable;
 import java.io.*;
+import java.math.BigInteger;
 import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -1025,9 +1026,11 @@ public class KitServiceImpl implements KitService {
             return 0;
         }
 
-        long cooldownEnd = claim.getLastClaim() + (kit.getCooldown() * 1000);
-        long remaining = cooldownEnd - clock.millis();
-        return Math.max(0, remaining);
+        // Only the final result must fit in a long. Both the duration and expiry can exceed it.
+        BigInteger remaining = BigInteger.valueOf(kit.getCooldown()).multiply(BigInteger.valueOf(1000))
+                .add(BigInteger.valueOf(claim.getLastClaim()))
+                .subtract(BigInteger.valueOf(clock.millis()));
+        return remaining.max(BigInteger.ZERO).min(BigInteger.valueOf(Long.MAX_VALUE)).longValue();
     }
 
     @Override
