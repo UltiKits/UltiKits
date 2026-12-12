@@ -148,7 +148,7 @@ check rather than a registration-time gate.
 
 Both chest pages use UltiTools `UiService` and `DeclarativeGui`. The browser displays catalog items without moving them; the editor binds a storage container for real item transfers and settles unsaved changes on close. The gesture table below identifies exactly which inputs have changed.
 
-If the kit browser stays open across `/kits reload` and the price stays the same, a refused claim reports the current level requirement or the time remaining under the reloaded cooldown.
+If the kit browser stays open across `/kits reload` and the price stays the same, a level refusal shows the current level requirement and a cooldown refusal shows the time remaining under the new cooldown.
 
 | ID | Feature | Kind | How to reach | Permission | Target | Tier | Manual | Source |
 |---|---|---|---|---|---|---|---|---|
