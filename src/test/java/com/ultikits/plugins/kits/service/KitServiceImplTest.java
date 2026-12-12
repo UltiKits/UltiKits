@@ -5364,6 +5364,23 @@ class KitServiceImplTest {
             assertThat(warned.getAllValues()).anySatisfy(w -> assertThat(w).contains("cooldown").contains("-3"));
         }
 
+        @org.junit.jupiter.params.ParameterizedTest
+        @org.junit.jupiter.params.provider.CsvSource({".nan,NaN", ".inf,Infinity", "-.inf,-Infinity"})
+        void nonFiniteValuesAreRefusedAndNamed(String yaml, String value) throws IOException {
+            File file = kitFileWith("invalid", "price: " + yaml + "\nlevelRequired: " + yaml + "\ncooldown: " + yaml + "\n");
+
+            KitDefinition kit = service.parseKitFile(file);
+
+            assertThat(kit.getPrice()).isZero();
+            assertThat(kit.getLevelRequired()).isZero();
+            assertThat(kit.getCooldown()).isZero();
+            ArgumentCaptor<String> warned = ArgumentCaptor.forClass(String.class);
+            verify(mockLogger, times(3)).warn(warned.capture());
+            for (String key : new String[]{"price", "levelRequired", "cooldown"}) {
+                assertThat(warned.getAllValues()).anySatisfy(w -> assertThat(w).contains("invalid", key, value));
+            }
+        }
+
         @Test
         @DisplayName("a value that is not a number is refused the same way: quoted \"250\", words, a boolean - the default is used and the warning names the value")
         void nonNumericValuesAreRefusedAndNamed() throws IOException {

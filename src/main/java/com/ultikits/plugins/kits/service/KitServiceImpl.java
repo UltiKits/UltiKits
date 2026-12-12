@@ -1156,7 +1156,7 @@ public class KitServiceImpl implements KitService {
     }
 
     /**
-     * A number that cannot be negative, read from the kit file. A value the module cannot use is
+     * A finite, non-negative number read from the kit file. A value the module cannot use is
      * refused: one warning names the kit, the key and the value (the YAML parser's text for it, which is
      * the file's own for the usual spellings), and the key's default, {@code 0}, is used - so a typo such
      * as {@code price: -5} or {@code price: "250"} (a quoted number is text to YAML) is told to the
@@ -1171,11 +1171,11 @@ public class KitServiceImpl implements KitService {
         if (written == null) {
             return 0;
         }
-        if (!(written instanceof Number)) {
+        double value = written instanceof Number number ? number.doubleValue() : Double.NaN;
+        if (!Double.isFinite(value)) {
             logger.warn(logText("kits.log.not_a_number", Arg.string("kit", String.valueOf(kitName)), Arg.string("field", String.valueOf(key)), Arg.string("value", String.valueOf(written)), Arg.string("default_value", String.valueOf(0))));
             return 0;
         }
-        double value = ((Number) written).doubleValue();
         if (value < 0) {
             logger.warn(logText("kits.log.negative_value", Arg.string("kit", String.valueOf(kitName)), Arg.string("field", String.valueOf(key)), Arg.string("value", String.valueOf(written)), Arg.string("default_value", String.valueOf(0))));
             return 0;
