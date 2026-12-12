@@ -127,6 +127,10 @@ fail it — but nothing here proves the payment-failure reply is ever produced.
 
 ## GUI
 
+For `ultikits.gui.kit-browser.configured-debounce`, register a Vault economy provider and make
+sure `LaoJunClient` holds the `paid` kit's permission if one is set and meets its required
+experience level.
+
 | ID | Preconditions | Steps | Expected | Layer | Covers |
 |---|---|---|---|---|---|
 | ultikits.gui.kit-browser | `language: en`, `fallback-language: en`; `config/config.yml: click_cooldown_ms` at its shipped default `200`; `LaoJunClient` (the pixel-layer test player) has at least one available free kit with non-empty items and no requirements, and at least one one-time kit already claimed; the browser is open via `ultikits.kits.open` | Read the status lore on both icons. Read the available kit's `kits_claims` record for this player. Attempt two rapid clicks on its icon (well under 200ms apart) without reopening the browser; read the claim record again | The available kit reads `Available` (green) and the one-time kit reads `Claimed` (red). The available kit's items are delivered once, the window closes, and exactly one `Successfully claimed kit:` message appears. The `kits_claims` record shows exactly one claim (a new row with count 1, or a single increment to an existing row), with no second claim message or update. The first click closes the window; this row does not require the second click to reach it or attribute the result to debounce. Verify debounce on an open window in `ultikits.gui.kit-browser.configured-debounce` | pixel | KitBrowserGui |
