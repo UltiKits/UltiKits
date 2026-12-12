@@ -134,7 +134,8 @@ The switch is `true` by default; see `## Configuration` for where it is read and
 check rather than a registration-time gate.
 
 If a cooldown expires between the claim check and the reply, both the command and the kit browser
-report `0s` remaining in English. The claim stays refused and the player can try again immediately.
+report `0s` remaining in English. The claim stays refused. Players can retry the command immediately.
+The browser ignores repeat clicks until `click_cooldown_ms` has elapsed since the first click.
 
 | ID | Feature | Kind | How to reach | Permission | Target | Tier | Manual | Source |
 |---|---|---|---|---|---|---|---|---|
