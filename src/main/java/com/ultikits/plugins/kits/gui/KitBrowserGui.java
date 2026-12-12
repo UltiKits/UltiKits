@@ -62,8 +62,9 @@ public class KitBrowserGui extends DeclarativeGui {
         var root = Container.builder();
         for (int index = start; index < end && index - start < 36; index++) {
             KitDefinition kit = available.get(index);
+            double displayedPrice = kit.getPrice();
             root.child(ItemDisplay.builder(kitItem(kit)).slot(index - start)
-                    .onClick(click -> claim(kit, click.session())).build());
+                    .onClick(click -> claim(kit, displayedPrice, click.session())).build());
         }
         var glass = ItemSpec.builder(Material.BLACK_STAINED_GLASS_PANE).name(Text.plain(" ")).build();
         for (int slot = 36; slot < 45; slot++) {
@@ -148,17 +149,23 @@ public class KitBrowserGui extends DeclarativeGui {
         return label("kits.status.available");
     }
 
-    private void claim(KitDefinition kit, GridSession session) {
+    private void claim(KitDefinition kit, double displayedPrice, GridSession session) {
         long now = clock.millis();
         if (lastClickTime != null && now - lastClickTime < config.getClickCooldownMs()) {
             return;
         }
         lastClickTime = now;
+        KitDefinition current = kitService.getKit(kit.getName());
+        if (config.isEnabled() && current != null && current.getPrice() != displayedPrice) {
+            messages.send(viewer(), messages.key("kits.claim.price_changed"));
+            session.close();
+            return;
+        }
         KitService.ClaimResult result = kitService.claimKit(viewer(), kit.getName());
         KitMessages.claim(messages, kitService, viewer(), kit.getName(), kit, result);
         if (result == KitService.ClaimResult.SUCCESS) {
-            if (!kit.isFree() && EconomyUtils.isAvailable()) {
-                messages.send(viewer(), messages.key("kits.claim.charged"), Arg.string("price", KitPrice.format(kit.getPrice())));
+            if (displayedPrice > 0 && EconomyUtils.isAvailable()) {
+                messages.send(viewer(), messages.key("kits.claim.charged"), Arg.string("price", KitPrice.format(displayedPrice)));
             }
             session.close();
         }
