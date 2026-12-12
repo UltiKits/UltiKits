@@ -30,6 +30,7 @@ import org.yaml.snakeyaml.external.biz.base64Coder.Base64Coder;
 
 import org.jetbrains.annotations.Nullable;
 import java.io.*;
+import java.math.BigInteger;
 import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -1025,9 +1026,11 @@ public class KitServiceImpl implements KitService {
             return 0;
         }
 
-        long cooldownEnd = claim.getLastClaim() + (kit.getCooldown() * 1000);
-        long remaining = cooldownEnd - clock.millis();
-        return Math.max(0, remaining);
+        // Only the final result must fit in a long. Both the duration and expiry can exceed it.
+        BigInteger remaining = BigInteger.valueOf(kit.getCooldown()).multiply(BigInteger.valueOf(1000))
+                .add(BigInteger.valueOf(claim.getLastClaim()))
+                .subtract(BigInteger.valueOf(clock.millis()));
+        return remaining.max(BigInteger.ZERO).min(BigInteger.valueOf(Long.MAX_VALUE)).longValue();
     }
 
     @Override
@@ -1156,7 +1159,7 @@ public class KitServiceImpl implements KitService {
     }
 
     /**
-     * A number that cannot be negative, read from the kit file. A value the module cannot use is
+     * A finite, non-negative number read from the kit file. A value the module cannot use is
      * refused: one warning names the kit, the key and the value (the YAML parser's text for it, which is
      * the file's own for the usual spellings), and the key's default, {@code 0}, is used - so a typo such
      * as {@code price: -5} or {@code price: "250"} (a quoted number is text to YAML) is told to the
@@ -1171,11 +1174,11 @@ public class KitServiceImpl implements KitService {
         if (written == null) {
             return 0;
         }
-        if (!(written instanceof Number)) {
+        double value = written instanceof Number number ? number.doubleValue() : Double.NaN;
+        if (!Double.isFinite(value)) {
             logger.warn(logText("kits.log.not_a_number", Arg.string("kit", String.valueOf(kitName)), Arg.string("field", String.valueOf(key)), Arg.string("value", String.valueOf(written)), Arg.string("default_value", String.valueOf(0))));
             return 0;
         }
-        double value = ((Number) written).doubleValue();
         if (value < 0) {
             logger.warn(logText("kits.log.negative_value", Arg.string("kit", String.valueOf(kitName)), Arg.string("field", String.valueOf(key)), Arg.string("value", String.valueOf(written)), Arg.string("default_value", String.valueOf(0))));
             return 0;
@@ -1367,8 +1370,8 @@ public class KitServiceImpl implements KitService {
      * each result when the deferred task runs it. {@code claimKit} is called from the kit browser's click
      * handler, and a reward command that is itself a module command now runs its body at dispatch
      * (UltiTools-Reborn#541): run inline, a command that opens another GUI would open it inside the
-     * {@code InventoryClickEvent} that Paper does not allow to open or close an inventory, and the
-     * browser's own {@code closeInventory()} after a success would then close it again (UltiKits/UltiKits#41).
+     * {@code InventoryClickEvent} that Paper does not allow to open or close an inventory. After a
+     * successful claim, the browser closes its session with {@code session.close()} (UltiKits/UltiKits#41).
      * Deferred, the claim has returned and the click has finished by the time the commands run, and the
      * commands still run in list order, before the console commands.
      * <p>
