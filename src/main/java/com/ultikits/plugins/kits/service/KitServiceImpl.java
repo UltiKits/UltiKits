@@ -1424,21 +1424,15 @@ public class KitServiceImpl implements KitService {
     }
 
     /**
-     * Runs the kit's console commands one tick later, as the module always has, and checks each result
-     * when the deferred task runs it - the claim has returned by then, so a failure is logged with the
-     * player, the kit and the command rather than reported to the player (UltiKits/UltiKits#25). A
-     * command that cannot be scheduled at all is logged the same way instead of being dropped.
+     * Schedules each kit reward command to run as the console using the framework's global
+     * scheduler ({@code scheduler.global().runLater}) with a delay of one tick (50 ms).
+     * If dispatch returns false or throws, scheduling throws, or the task completes
+     * exceptionally, a warning names the player, kit and command (UltiKits/UltiKits#25).
+     * A scheduling exception does not stop the remaining commands from being scheduled.
      * <p>
-     * {@code runTask} itself can throw before the task it would have run ever exists - {@code UltiTools}
-     * found above can still be registered but disabled between that lookup and this call, and the
-     * scheduler then refuses every task for it. Uncaught, that throw would escape this method (and
-     * {@code claimKit} above it) after payment, recording and item delivery already ran, skip logging a
-     * warning for this command, and abort the loop before any command after it in the list is even
-     * attempted - the same silent drop the {@code ultiToolsPlugin == null} branch above already guards
-     * against, just reached a different way (UltiKits/UltiKits#39 review). Caught and logged the same
-     * way, so one unschedulable command costs only itself.
-     * <p>
-     * 延后一刻以控制台身份执行奖励命令，执行时检查结果，失败则记录警告。
+     * 使用框架的全局调度器延后一刻（50 毫秒）以控制台身份执行每条奖励命令。
+     * 命令返回 false 或抛出异常、调度抛出异常或任务异常结束时，记录包含玩家、礼包和命令的警告。
+     * 调度抛出异常时，仍会继续调度其余命令。
      */
     private void executeConsoleCommands(Player player, KitDefinition kit) {
         List<String> commands = kit.getConsoleCommands();
