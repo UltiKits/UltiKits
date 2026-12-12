@@ -206,8 +206,8 @@ class KitBrowserGuiTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"0,20,Free", "10,20,10 Coins", "20,0,20 Coins"})
-    void changedPriceRequiresAnotherClick(double original, double updated, String label) {
+    @CsvSource({"0,20,Free", "10,20,10 Coins", "20,0,20 Coins", "20,10,20 Coins"})
+    void changedPriceRequiresAnotherClick(double original, int updated, String label) {
         economy(true);
         when(economy.format(anyDouble())).thenAnswer(call -> call.getArgument(0, Double.class).intValue() + " Coins");
         var displayed = kit("first");
@@ -237,7 +237,7 @@ class KitBrowserGuiTest {
         assertion.assertMessage(player, messages.key("kits.claim.success"),
                 Arg.text("kit", Text.literal(Component.text("first"))));
         if (updated > 0) {
-            assertion.assertMessage(player, messages.key("kits.claim.charged"), Arg.string("price", "20 Coins"));
+            assertion.assertMessage(player, messages.key("kits.claim.charged"), Arg.string("price", updated + " Coins"));
         }
         assertThat(player.nextComponentMessage()).isNull();
     }
