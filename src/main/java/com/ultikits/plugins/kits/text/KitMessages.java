@@ -45,7 +45,7 @@ public final class KitMessages {
             case NOT_FOUND -> messages.send(player, messages.key("kits.kit.not_found"), Arg.string("kit", name));
             case NO_PERMISSION -> messages.send(player, messages.key("kits.claim.no_permission"));
             case INSUFFICIENT_LEVEL -> {
-                KitDefinition kit = browserKit == null ? service.getKit(name) : browserKit;
+                KitDefinition kit = service.getKit(name);
                 messages.send(player, messages.key("kits.claim.level_too_low"), Arg.number("level", kit == null ? 0 : kit.getLevelRequired()));
             }
             case INSUFFICIENT_FUNDS -> {
@@ -61,7 +61,7 @@ public final class KitMessages {
             case PAYMENT_FAILED -> messages.send(player, messages.key("kits.claim.payment_failed"));
             case ALREADY_CLAIMED -> messages.send(player, messages.key("kits.claim.already_claimed"));
             case ON_COOLDOWN -> {
-                KitDefinition kit = browserKit == null ? service.getKit(name) : browserKit;
+                KitDefinition kit = service.getKit(name);
                 long remaining = kit == null ? 0 : service.getRemainingCooldown(player, kit);
                 messages.send(player, messages.key("kits.claim.on_cooldown"), Arg.component("remaining", service.formatCooldown(remaining, player)));
             }
