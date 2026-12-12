@@ -179,11 +179,54 @@ class KitBrowserGuiTest {
         }
     }
 
+    @Test
+    void reloadUsesCurrentLevelInRefusal() {
+        var displayed = kit("first");
+        displayed.setLevelRequired(5);
+        when(kits.getAvailableKits(player)).thenReturn(List.of(displayed));
+        open(0);
+
+        var current = kit("first");
+        current.setLevelRequired(15);
+        when(kits.getKit("first")).thenReturn(current);
+        when(kits.claimKit(player, "first")).thenReturn(KitService.ClaimResult.INSUFFICIENT_LEVEL);
+        click(0, ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        time.advanceTicks(3);
+
+        new MessageAssertions(messages).assertMessage(player, messages.key("kits.claim.level_too_low"),
+                Arg.number("level", 15));
+    }
+
+    @Test
+    void reloadUsesCurrentCooldownInRefusal() {
+        var displayed = kit("first");
+        displayed.setReBuyable(true);
+        displayed.setCooldown(60);
+        when(kits.getAvailableKits(player)).thenReturn(List.of(displayed));
+        when(kits.getRemainingCooldown(player, displayed)).thenReturn(10000L);
+        when(kits.formatCooldown(10000L, player)).thenReturn(Component.text("10s"));
+        open(0);
+
+        var current = kit("first");
+        current.setReBuyable(true);
+        current.setCooldown(90);
+        when(kits.getKit("first")).thenReturn(current);
+        when(kits.claimKit(player, "first")).thenReturn(KitService.ClaimResult.ON_COOLDOWN);
+        when(kits.getRemainingCooldown(player, current)).thenReturn(40000L);
+        when(kits.formatCooldown(40000L, player)).thenReturn(Component.text("40s"));
+        click(0, ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        time.advanceTicks(3);
+
+        new MessageAssertions(messages).assertMessage(player, messages.key("kits.claim.on_cooldown"),
+                Arg.component("remaining", Component.text("40s")));
+    }
+
     @ParameterizedTest
     @EnumSource(KitService.ClaimResult.class)
     void claimsExactlyOnceAndRendersEveryOutcome(KitService.ClaimResult result) {
         var kit = kit("first");
         kit.setLevelRequired(15);
+        when(kits.getKit("first")).thenReturn(kit);
         when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
         when(kits.claimKit(player, kit.getName())).thenReturn(result);
         when(kits.formatCooldown(0L, player)).thenReturn(Component.text("0s"));
