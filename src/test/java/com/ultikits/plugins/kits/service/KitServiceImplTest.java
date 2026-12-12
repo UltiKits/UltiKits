@@ -2672,6 +2672,29 @@ class KitServiceImplTest {
             assertThat(remaining).isLessThanOrEqualTo(3600 * 1000L);
         }
 
+        @org.junit.jupiter.params.ParameterizedTest
+        @org.junit.jupiter.params.provider.CsvSource({
+                // cooldown seconds, elapsed milliseconds, remaining milliseconds
+                "9223372036854775, 0, 9223372036854775000",
+                "9223372036854776, 0, 9223372036854775807",
+                "9223372036854775807, 0, 9223372036854775807",
+                "9223372036854776, 1000, 9223372036854775000"
+        })
+        void largeCooldownBlocksRepeatClaim(long seconds, long elapsed, long expected) throws Exception {
+            KitDefinition kit = createTestKit("large");
+            kit.setReBuyable(true);
+            kit.setCooldown(seconds);
+            injectKit(service, kit);
+            KitClaimData claim = KitClaimData.builder()
+                    .kitName(kit.getName())
+                    .lastClaim(clock.millis() - elapsed)
+                    .build();
+            when(mockQuery.list()).thenReturn(Collections.singletonList(claim));
+
+            assertThat(service.getRemainingCooldown(player, kit)).isEqualTo(expected);
+            assertThat(service.claimKit(player, kit.getName())).isEqualTo(KitService.ClaimResult.ON_COOLDOWN);
+        }
+
         @Test
         void cooldownStaysActiveUntilTheLastMillisecond() throws ReflectiveOperationException {
             Clock fixedClock = Clock.fixed(Instant.ofEpochMilli(120_000), ZoneOffset.UTC);
