@@ -36,19 +36,20 @@ class FrameworkStartupRefusalTest {
              var containers = mockConstruction(SimpleContainer.class)) {
             bukkit.when(Bukkit::getLogger).thenReturn(logger);
             core.when(UltiTools::getInstance).thenReturn(mock(UltiTools.class));
-            core.when(UltiTools::getPluginVersion).thenReturn(700);
+            core.when(UltiTools::getPluginVersion).thenReturn(774);
 
             assertThat(framework.register(module)).isFalse();
 
             assertThat(framework.getPluginList()).isEmpty();
-            assertThat(containers.constructed()).isEmpty();
+            // The framework may allocate the module's container before the level gate; a refusal never uses it.
+            containers.constructed().forEach(container -> verifyNoInteractions(container));
             verify(module, never()).publishMessageCatalogue();
             verify(module, never()).registerSelf();
             bukkit.verify(Bukkit::getPluginManager, never());
             bukkit.verify(Bukkit::getScheduler, never());
             assertThat(records).singleElement().satisfies(record -> {
                 assertThat(record.getThrown()).isNull();
-                assertThat(record.getMessage()).contains("ULTI-6020", "requires api-version 710", "level is 700");
+                assertThat(record.getMessage()).contains("ULTI-6020", "requires api-version 780", "level is 774");
             });
         }
     }

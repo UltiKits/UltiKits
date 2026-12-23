@@ -3507,12 +3507,13 @@ class KitServiceImplTest {
 
             try (MockedStatic<Files> attributes = mockStatic(Files.class, CALLS_REAL_METHODS);
                  MockedStatic<CrashSafeYamlFiles> strict = mockStatic(CrashSafeYamlFiles.class);
-                 MockedStatic<OperatorFiles> legacy = mockStatic(OperatorFiles.class, CALLS_REAL_METHODS)) {
+                 // Answers write() without running it: stubbing through CALLS_REAL_METHODS would call the real writer.
+                 MockedStatic<OperatorFiles> legacy = mockStatic(OperatorFiles.class, call ->
+                         call.getMethod().getName().equals("write") ? outcome : call.callRealMethod())) {
                 attributes.when(() -> Files.getFileAttributeView(file.getParentFile().toPath().toRealPath(),
                         java.nio.file.attribute.AclFileAttributeView.class, java.nio.file.LinkOption.NOFOLLOW_LINKS))
                         .thenReturn(mock(java.nio.file.attribute.AclFileAttributeView.class));
                 strict.when(() -> CrashSafeYamlFiles.write(snapshot, edit)).thenReturn(OperatorFiles.WriteResult.REFUSED);
-                legacy.when(() -> OperatorFiles.write(snapshot, edit)).thenReturn(outcome);
 
                 assertThat(saving.saveKitItems("editable", new ItemStack[]{mockItemStack(Material.STONE)})).isEqualTo(expected);
 

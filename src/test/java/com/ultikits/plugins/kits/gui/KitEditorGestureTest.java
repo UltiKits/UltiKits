@@ -195,19 +195,23 @@ class KitEditorGestureTest {
             edit.view().setItem(54, loan);
             assertAmount(edit.view().getItem(54), Material.EMERALD, 8);
         }
-        assertThat(edit.click(slot, click, action).isCancelled()).isTrue();
+        InventoryClickEvent event = edit.event(slot, click, action, -1);
+        // Called directly: the framework also cancels outside drops, which would hide a missing guard.
+        guard.protectClick(event);
+        assertThat(event.isCancelled()).isTrue();
         edit.closeAndCheck(0);
     }
 
     @ParameterizedTest
     @CsvSource({"WINDOW_BORDER_LEFT,DROP_ALL_CURSOR", "WINDOW_BORDER_RIGHT,DROP_ONE_CURSOR"})
-    void outsideDropOfUnrelatedPersonalStackKeepsTheLoanRecoverable(ClickType click, InventoryAction action, ServerMock server) {
+    void outsideDropOfUnrelatedPersonalStackStaysOnTheCursor(ClickType click, InventoryAction action, ServerMock server) {
         Edit edit = open(server);
         edit.click(0, ClickType.SHIFT_LEFT, InventoryAction.MOVE_TO_OTHER_INVENTORY);
         assertThat(amount(edit.player(), Material.EMERALD)).isEqualTo(8);
         edit.view().setCursor(new ItemStack(Material.IRON_INGOT));
 
-        assertThat(edit.click(-999, click, action).isCancelled()).isFalse();
+        assertThat(edit.click(-999, click, action).isCancelled()).isTrue();
+        assertAmount(edit.view().getCursor(), Material.IRON_INGOT, 1);
         edit.view().setCursor(ItemStack.empty());
         edit.closeAndCheck(0);
     }
@@ -314,10 +318,14 @@ class KitEditorGestureTest {
         }
 
         InventoryClickEvent click(int raw, ClickType type, InventoryAction action, int hotbar) {
-            InventoryClickEvent event = new InventoryClickEvent(view,
-                    raw < 0 ? InventoryType.SlotType.OUTSIDE : InventoryType.SlotType.CONTAINER, raw, type, action, hotbar);
+            InventoryClickEvent event = event(raw, type, action, hotbar);
             server.getPluginManager().callEvent(event);
             return event;
+        }
+
+        InventoryClickEvent event(int raw, ClickType type, InventoryAction action, int hotbar) {
+            return new InventoryClickEvent(view,
+                    raw < 0 ? InventoryType.SlotType.OUTSIDE : InventoryType.SlotType.CONTAINER, raw, type, action, hotbar);
         }
 
         InventoryDragEvent drag(boolean single, int first, int second) {
