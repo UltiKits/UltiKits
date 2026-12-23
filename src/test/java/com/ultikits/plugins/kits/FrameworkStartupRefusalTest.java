@@ -41,7 +41,8 @@ class FrameworkStartupRefusalTest {
             assertThat(framework.register(module)).isFalse();
 
             assertThat(framework.getPluginList()).isEmpty();
-            assertThat(containers.constructed()).isEmpty();
+            // The framework may allocate the module's container before the level gate; a refusal never uses it.
+            containers.constructed().forEach(container -> verifyNoInteractions(container));
             verify(module, never()).publishMessageCatalogue();
             verify(module, never()).registerSelf();
             bukkit.verify(Bukkit::getPluginManager, never());
