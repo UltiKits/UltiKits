@@ -15,6 +15,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 礼包编辑器打开时，点击窗口外不再丢出光标上的物品，玩家自己的无关物品也一样，物品会留在光标上。在下方背包按 Q 或 Ctrl+Q 仍可丢弃无关物品。此变化来自 UltiTools-API 7.3.0。
 - With SQLite storage, UltiTools-API 7.8.0 no longer syncs every commit to disk by default. A power loss or operating system crash can lose the last few claim records; a server process crash does not. To sync every commit, set `sqlite.synchronous` to `FULL` in UltiTools' `config.yml` and restart.
 - 使用 SQLite 存储时，UltiTools-API 7.8.0 默认不再对每次提交都强制落盘。断电或操作系统崩溃可能丢失最后几条领取记录，仅服务器进程崩溃则不会。如需每次提交都落盘，请在 UltiTools 的 `config.yml` 中将 `sqlite.synchronous` 设为 `FULL` 并重启。
+- `price`, `cooldown` or `levelRequired` written as `.inf` or `.nan` in a kit file is now refused with a warning and read as `0`. **A kit with `price: .inf` therefore becomes free.** If you used an infinite value to stop players from claiming a kit, set a `permission` on it before upgrading.
+- 礼包文件中写成 `.inf` 或 `.nan` 的 `price`、`cooldown`、`levelRequired` 现在会被拒绝：记录警告并按 `0` 处理。**因此 `price: .inf` 的礼包会变成免费。** 如果您用无穷大来阻止玩家领取，请在升级前改为给该礼包设置 `permission`。
+
+### Fixed
+
+- If a kit's price changes while a player has the kit browser open, clicking the kit no longer charges the new price unseen. The player is asked to reopen `/kits`, and nothing is charged. The text can be customized as `kits.claim.price_changed`.
+- 玩家打开礼包浏览器期间礼包价格发生变化时，点击礼包不再直接按新价格扣款，而是提示重新打开 `/kits`，不扣任何费用。文案可通过 `kits.claim.price_changed` 自定义。
+- An extremely large `cooldown` no longer overflows. In 3.0.0 it could count as already over, so the kit could be claimed again at once.
+- 极大的 `cooldown` 不再溢出。在 3.0.0 中，它可能被当作冷却已结束，导致礼包可以立即重复领取。
+- After a kit reload, a refusal in a browser that was already open shows the kit's current level requirement and cooldown instead of the old ones.
+- 重载礼包后，在已打开的浏览器中领取被拒绝时，会显示当前的等级要求和冷却时间，而不是旧值。
+- A claim refused just as the cooldown ends now shows zero seconds remaining instead of `Available`.
+- 冷却恰好在领取被拒绝时结束，现在显示剩余 0 秒，不再显示「可领取」。
 
 ## [3.0.0] - 2026-12-07
 

@@ -160,7 +160,7 @@ shipped resource's comments; it is not an explicit operator action and does not 
 ## Soft Dependencies / 可选依赖
 
 - **Vault** - Economy integration for kit pricing
-- **PlaceholderAPI 2.12.3 or later / 或更高版本** — older 2.11.6 does not load on Paper 26.3 / 旧版 2.11.6 无法在 Paper 26.3 上加载
+- **PlaceholderAPI 2.12.3 or later / 或更高版本** — the older 2.11.6 does not load / 旧版 2.11.6 无法加载
 
 ## UltiTools-API Features Used
 
