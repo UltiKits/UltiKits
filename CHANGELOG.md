@@ -13,6 +13,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 需要 UltiTools-API 7.8.0 或更高版本（`api-version: 780`，原为 7.1.0）。更旧的框架会拒绝加载本模块，请先升级框架。礼包文件、领取数据和设置无需迁移。
 - While the kit editor is open, clicking outside the window no longer drops the stack on the cursor, including the player's own unrelated items. The stack stays on the cursor. Q and Ctrl+Q over the player's own inventory still drop unrelated items. This follows a framework change made in UltiTools-API 7.3.0.
 - 礼包编辑器打开时，点击窗口外不再丢出光标上的物品，玩家自己的无关物品也一样，物品会留在光标上。在下方背包按 Q 或 Ctrl+Q 仍可丢弃无关物品。此变化来自 UltiTools-API 7.3.0。
+- With SQLite storage, UltiTools-API 7.8.0 no longer syncs every commit to disk by default. A power loss or operating system crash can lose the last few claim records; a server process crash does not. To sync every commit, set `sqlite.synchronous` to `FULL` in UltiTools' `config.yml` and restart.
+- 使用 SQLite 存储时，UltiTools-API 7.8.0 默认不再对每次提交都强制落盘。断电或操作系统崩溃可能丢失最后几条领取记录，仅服务器进程崩溃则不会。如需每次提交都落盘，请在 UltiTools 的 `config.yml` 中将 `sqlite.synchronous` 设为 `FULL` 并重启。
 
 ## [3.0.0] - 2026-12-07
 

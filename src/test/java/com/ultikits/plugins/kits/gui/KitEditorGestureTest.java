@@ -195,7 +195,10 @@ class KitEditorGestureTest {
             edit.view().setItem(54, loan);
             assertAmount(edit.view().getItem(54), Material.EMERALD, 8);
         }
-        assertThat(edit.click(slot, click, action).isCancelled()).isTrue();
+        InventoryClickEvent event = edit.event(slot, click, action, -1);
+        // Called directly: the framework also cancels outside drops, which would hide a missing guard.
+        guard.protectClick(event);
+        assertThat(event.isCancelled()).isTrue();
         edit.closeAndCheck(0);
     }
 
@@ -315,10 +318,14 @@ class KitEditorGestureTest {
         }
 
         InventoryClickEvent click(int raw, ClickType type, InventoryAction action, int hotbar) {
-            InventoryClickEvent event = new InventoryClickEvent(view,
-                    raw < 0 ? InventoryType.SlotType.OUTSIDE : InventoryType.SlotType.CONTAINER, raw, type, action, hotbar);
+            InventoryClickEvent event = event(raw, type, action, hotbar);
             server.getPluginManager().callEvent(event);
             return event;
+        }
+
+        InventoryClickEvent event(int raw, ClickType type, InventoryAction action, int hotbar) {
+            return new InventoryClickEvent(view,
+                    raw < 0 ? InventoryType.SlotType.OUTSIDE : InventoryType.SlotType.CONTAINER, raw, type, action, hotbar);
         }
 
         InventoryDragEvent drag(boolean single, int first, int second) {
