@@ -36,7 +36,7 @@ class FrameworkStartupRefusalTest {
              var containers = mockConstruction(SimpleContainer.class)) {
             bukkit.when(Bukkit::getLogger).thenReturn(logger);
             core.when(UltiTools::getInstance).thenReturn(mock(UltiTools.class));
-            core.when(UltiTools::getPluginVersion).thenReturn(700);
+            core.when(UltiTools::getPluginVersion).thenReturn(770);
 
             assertThat(framework.register(module)).isFalse();
 
@@ -48,7 +48,7 @@ class FrameworkStartupRefusalTest {
             bukkit.verify(Bukkit::getScheduler, never());
             assertThat(records).singleElement().satisfies(record -> {
                 assertThat(record.getThrown()).isNull();
-                assertThat(record.getMessage()).contains("ULTI-6020", "requires api-version 710", "level is 700");
+                assertThat(record.getMessage()).contains("ULTI-6020", "requires api-version 780", "level is 770");
             });
         }
     }

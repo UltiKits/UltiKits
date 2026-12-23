@@ -5,6 +5,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 本文件记录本项目的所有重要更改，格式基于 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)。
 
+## [Unreleased]
+
+### Changed
+
+- Requires UltiTools-API 7.8.0 or later (`api-version: 780`, previously 7.1.0). An older framework refuses to load the module; upgrade the framework first. Kit files, claim data and settings need no migration.
+- 需要 UltiTools-API 7.8.0 或更高版本（`api-version: 780`，原为 7.1.0）。更旧的框架会拒绝加载本模块，请先升级框架。礼包文件、领取数据和设置无需迁移。
+- While the kit editor is open, clicking outside the window no longer drops the stack on the cursor, including the player's own unrelated items. The stack stays on the cursor. Q and Ctrl+Q over the player's own inventory still drop unrelated items. This follows a framework change made in UltiTools-API 7.3.0.
+- 礼包编辑器打开时，点击窗口外不再丢出光标上的物品，玩家自己的无关物品也一样，物品会留在光标上。在下方背包按 Q 或 Ctrl+Q 仍可丢弃无关物品。此变化来自 UltiTools-API 7.3.0。
+
 ## [3.0.0] - 2026-12-07
 
 ### Changed

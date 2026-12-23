@@ -52,7 +52,7 @@ public final class KitsPaperProbe extends JavaPlugin {
             var module = framework.getPluginManager().getPluginList().stream()
                     .filter(candidate -> candidate.getPluginName().equals("UltiTools-Kits")).findFirst().orElseThrow();
             var interfaceType = module.getClass().getClassLoader().loadClass("com.ultikits.plugins.kits.service.KitService");
-            var kits = module.getContext().getBean(interfaceType);
+            var kits = module.getBeanRegistry().getBean(interfaceType);
             interfaceType.getMethod("loadKits").invoke(kits);
             var kit = Objects.requireNonNull(interfaceType.getMethod("getKit", String.class).invoke(kits, "storageprobe"));
             var encoded = kit.getClass().getMethod("getItems").invoke(kit);

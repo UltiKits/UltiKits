@@ -69,7 +69,7 @@ class UltiKitsStartupTest {
             bukkit.when(Bukkit::getPluginManager).thenReturn(manager);
             assertThat(module.registerSelf()).isTrue();
             verify(module, never()).getLogger();
-            verify(module, never()).getContext();
+            verify(module, never()).getBeanRegistry();
         }
     }
 
@@ -99,7 +99,7 @@ class UltiKitsStartupTest {
             verify(logger).warn("UltiKits could not check start-up compatibility (server: " + minecraft
                     + ", UltiTools: " + framework + "). Continuing without a version-based refusal.");
             verifyNoMoreInteractions(logger);
-            verify(module, never()).getContext();
+            verify(module, never()).getBeanRegistry();
         }
     }
 

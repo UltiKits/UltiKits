@@ -201,13 +201,14 @@ class KitEditorGestureTest {
 
     @ParameterizedTest
     @CsvSource({"WINDOW_BORDER_LEFT,DROP_ALL_CURSOR", "WINDOW_BORDER_RIGHT,DROP_ONE_CURSOR"})
-    void outsideDropOfUnrelatedPersonalStackKeepsTheLoanRecoverable(ClickType click, InventoryAction action, ServerMock server) {
+    void outsideDropOfUnrelatedPersonalStackStaysOnTheCursor(ClickType click, InventoryAction action, ServerMock server) {
         Edit edit = open(server);
         edit.click(0, ClickType.SHIFT_LEFT, InventoryAction.MOVE_TO_OTHER_INVENTORY);
         assertThat(amount(edit.player(), Material.EMERALD)).isEqualTo(8);
         edit.view().setCursor(new ItemStack(Material.IRON_INGOT));
 
-        assertThat(edit.click(-999, click, action).isCancelled()).isFalse();
+        assertThat(edit.click(-999, click, action).isCancelled()).isTrue();
+        assertAmount(edit.view().getCursor(), Material.IRON_INGOT, 1);
         edit.view().setCursor(ItemStack.empty());
         edit.closeAndCheck(0);
     }
