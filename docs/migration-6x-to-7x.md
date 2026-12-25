@@ -6,6 +6,9 @@ The old `lang/*.json` overrides are not loaded. Copy your edited lines into
 parameters in the shipped catalogue. Replace legacy colors with MiniMessage tags in the override.
 Run `/ul reload UltiTools-Kits` after editing a module override.
 
+Since 4.0.2, the console error for kit items that cannot be read uses `kits.log.kit_items_unreadable`, with `<kit>`,
+`<file>` and `<reason>`. Put a customized `kits.log.deserialize_failed` text there.
+
 | New key | Former Chinese | Former English |
 | --- | --- | --- |
 | `kits.startup.framework_required` | `Minecraft 低于 1.21 时，UltiKits 需要 UltiTools 6.4.0 或更高版本（服务器：%s，UltiTools：%s）。请更新 UltiTools。` | `UltiKits needs UltiTools 6.4.0 or later on Minecraft versions below 1.21 (server: %s, UltiTools: %s). Please update UltiTools.` |

@@ -11,13 +11,19 @@ import com.ultikits.ultitools.testkit.UltiToolsTest;
 import com.ultikits.ultitools.testkit.time.TestTime;
 import com.ultikits.ultitools.text.Messages;
 import com.ultikits.ultitools.ui.UiService;
+import com.ultikits.ultitools.utils.EconomyUtils;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import net.milkbowl.vault.economy.Economy;
+import net.milkbowl.vault.economy.EconomyResponse;
 import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.io.BukkitObjectOutputStream;
 import org.junit.jupiter.api.AfterEach;
@@ -27,11 +33,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -46,6 +54,13 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /** Runs {@code /kits} through the registered command, with the module's real service and kit files. */
 @UltiToolsTest(UltiKits.class)
@@ -162,12 +177,97 @@ class KitCommandDispatchTest {
 
         assertThat(replies(admin)).containsExactly("Kit open was not opened: it stores 46 item stacks, but the editor "
                 + "shows at most 45, and saving would delete the rest. The kit file is unchanged and the kit works as before. "
-                + "To change its contents, put the new items in your inventory and create another kit with /kits create.");
+                + "To change its contents, back up the kit file outside the kits folder, set items to \"\" in the original, run /kits reload, then run /kits edit open.");
         assertThat(admin.getOpenInventory().getTopInventory()).isNull();
         assertThat(Files.readAllBytes(file("open"))).isEqualTo(original);
         var kit = kits.getKit("open");
         assertThatThrownBy(() -> new KitEditorGui(ui, scheduler, messages, admin, kits, kit, guard))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("open");
+    }
+
+    @Test
+    void theRefusalOfAKitWithTooManyStacksGivesTheSameStepsInChinese() throws IOException {
+        language("zh");
+        write("open", "items: \"" + stored(stones(46)) + "\"\n");
+
+        server.dispatchCommand(admin, "kits edit open");
+
+        assertThat(replies(admin)).containsExactly("礼包 open 未打开：它保存了 46 组物品，而编辑器最多显示 45 组，继续保存会删掉其余的物品。"
+                + "礼包文件未改变，礼包照常可用。如需更换内容，请先把礼包文件备份到 kits 文件夹之外，再把原文件的 items 改为 \"\"，"
+                + "执行 /kits reload，再执行 /kits edit open。");
+    }
+
+    /** The steps the refusal gives: only the items change, and nobody pays for or uses up the kit while it is empty. */
+    @Test
+    void emptyingAnOversizedKitAndEditingItKeepsItsSettingsAndClaims() throws IOException {
+        Economy economy = mock(Economy.class);
+        when(economy.has(any(OfflinePlayer.class), anyDouble())).thenReturn(true);
+        when(economy.withdrawPlayer(any(OfflinePlayer.class), anyDouble()))
+                .thenReturn(new EconomyResponse(25, 75, EconomyResponse.ResponseType.SUCCESS, null));
+        var vault = server.getPluginManager().getPlugin("Vault");
+        if (vault == null) {
+            vault = MockBukkit.createMockPlugin("Vault");
+        }
+        server.getServicesManager().register(Economy.class, economy, vault, ServicePriority.Normal);
+        EconomyUtils.reset();
+        try {
+            String settings = """
+                    # keep me
+                    displayName: "&6Big"
+                    description: ["&7Many stones"]
+                    icon: DIAMOND
+                    price: 25.0
+                    levelRequired: 3
+                    permission: "big.kit"
+                    reBuyable: false
+                    cooldown: 60
+                    playerCommands: ["help"]
+                    consoleCommands: ["say hi"]
+                    items: ""
+                    """;
+            write("open", settings.replace("items: \"\"", "items: \"" + stored(stones(46)) + "\""));
+            PlayerMock earlier = server.addPlayer();
+            PlayerMock waiting = server.addPlayer();
+            for (PlayerMock player : List.of(earlier, waiting)) {
+                player.setOp(true);
+                player.setLevel(3);
+            }
+            server.dispatchCommand(earlier, "kits claim open");
+            assertThat(replies(earlier)).contains("Successfully claimed kit: open");
+            verify(economy, times(1)).withdrawPlayer(any(OfflinePlayer.class), anyDouble());
+
+            Files.writeString(file("open"), settings);
+            server.dispatchCommand(admin, "kits reload");
+            server.dispatchCommand(waiting, "kits claim open");
+            assertThat(replies(waiting)).containsExactly("Kit is empty");
+            verify(economy, times(1)).withdrawPlayer(any(OfflinePlayer.class), anyDouble());
+            assertThat(kits.getRemainingCooldown(waiting, kits.getKit("open"))).as("not recorded as claimed").isZero();
+
+            server.dispatchCommand(admin, "kits edit open");
+            new TestTime(server).advanceTicks(1);
+            replies(admin);
+            admin.getOpenInventory().setCursor(new ItemStack(Material.EMERALD, 7));
+            click(0, InventoryAction.PLACE_ALL);
+            clickSave();
+            assertThat(replies(admin)).containsExactly("Saved kit: open");
+            server.dispatchCommand(admin, "kits reload");
+
+            var before = YamlConfiguration.loadConfiguration(new StringReader(settings)).getValues(true);
+            var after = YamlConfiguration.loadConfiguration(file("open").toFile()).getValues(true);
+            before.remove("items");
+            after.remove("items");
+            assertThat(after).isEqualTo(before);
+            assertThat(Files.readString(file("open"))).startsWith("# keep me\n");
+            var kit = kits.getKit("open");
+            assertThat(kits.readItems(kit)).containsExactly(new ItemStack(Material.EMERALD, 7));
+            assertThat(kits.getRemainingCooldown(earlier, kit)).as("still recorded as claimed").isEqualTo(-1);
+            server.dispatchCommand(waiting, "kits claim open");
+            assertThat(replies(waiting)).contains("Successfully claimed kit: open");
+            verify(economy, times(2)).withdrawPlayer(any(OfflinePlayer.class), eq(25.0));
+        } finally {
+            server.getServicesManager().unregister(Economy.class, economy);
+            EconomyUtils.reset();
+        }
     }
 
     @Test
@@ -280,8 +380,12 @@ class KitCommandDispatchTest {
     }
 
     private void clickSave() {
+        click(45, InventoryAction.PICKUP_ALL);
+    }
+
+    private void click(int slot, InventoryAction action) {
         server.getPluginManager().callEvent(new InventoryClickEvent(admin.getOpenInventory(),
-                InventoryType.SlotType.CONTAINER, 45, ClickType.LEFT, InventoryAction.PICKUP_ALL));
+                InventoryType.SlotType.CONTAINER, slot, ClickType.LEFT, action));
         new TestTime(server).advanceTicks(3);
     }
 

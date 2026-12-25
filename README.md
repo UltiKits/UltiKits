@@ -32,10 +32,10 @@ Before upgrading, back up `kits/` and claim data. Do not rely on old servers rea
 | `/kits` | Open kit browser GUI / 打开礼包浏览器 | `ultikits.kits.use` |
 | `/kits claim <name>` | Claim a kit / 领取礼包 | `ultikits.kits.use` |
 | `/kits list` | List all kits / 列出所有礼包 | `ultikits.kits.use` |
-| `/kits edit <name>` | Open kit editor GUI / 编辑礼包内容 | `ultikits.kits.admin` |
-| `/kits create <name>` | Create kit from inventory / 从物品栏创建礼包 | `ultikits.kits.admin` |
-| `/kits delete <name>` | Delete a kit / 删除礼包 | `ultikits.kits.admin` |
-| `/kits reload` | Reload kit configurations / 重新加载配置 | `ultikits.kits.admin` |
+| `/kits edit <name>` | Open kit editor GUI / 编辑礼包内容 | `ultikits.kits.use` + `ultikits.kits.admin` |
+| `/kits create <name>` | Create kit from inventory / 从物品栏创建礼包 | `ultikits.kits.use` + `ultikits.kits.admin` |
+| `/kits delete <name>` | Delete a kit / 删除礼包 | `ultikits.kits.use` + `ultikits.kits.admin` |
+| `/kits reload` | Reload kit configurations / 重新加载配置 | `ultikits.kits.use` + `ultikits.kits.admin` |
 
 If a kit's stored `items` cannot be read, `/kits edit` does not open it and leaves the kit file unchanged. Restore the
 file from a backup, or set `items: ""` to start with an empty kit, then run `/kits reload`.
@@ -44,17 +44,21 @@ file from a backup, or set `items: ""` to start with an empty kit, then run `/ki
 以从空礼包开始，然后执行 `/kits reload`。
 
 The editor shows at most 45 item stacks. `/kits edit` does not open a kit that stores more and leaves the kit file
-unchanged; the kit can still be listed and claimed. To change its contents, create another kit with `/kits create`.
+unchanged; the kit can still be listed and claimed. To change its contents, back up the kit file outside the
+`kits/` folder, replace the whole `items` value in the original with `""` and run `/kits reload`. Then run
+`/kits edit <name>`, put in the new items and click Save. The other settings and the claim records stay as they were.
+Until you save, nobody can claim the kit.
 
 编辑器最多显示 45 组物品。礼包保存的物品超过 45 组时，`/kits edit` 不会打开它，礼包文件保持不变，仍可列出和领取。
-如需更换内容，请用 `/kits create` 另建一个礼包。
+如需更换内容，请先把礼包文件备份到 `kits/` 文件夹之外，再把原文件中 `items` 的整个值改为 `""`，
+执行 `/kits reload`；再执行 `/kits edit <名字>`，放入新物品并点击保存。其他设置和领取记录保持不变。保存之前没有人能领取这个礼包。
 
 ## Permissions / 权限
 
 | Permission | Description |
 |-----------|-------------|
-| `ultikits.kits.use` | Basic kit access (browse, claim, list) / 基本礼包访问 |
-| `ultikits.kits.admin` | Admin kit management (create, edit, delete, reload) / 管理员礼包管理 |
+| `ultikits.kits.use` | Every `/kits` command; enough on its own to browse, claim and list / 所有 `/kits` 命令都需要；单独拥有即可浏览、领取、列出礼包 |
+| `ultikits.kits.admin` | Admin kit management (create, edit, delete, reload), together with `ultikits.kits.use` / 管理员礼包管理，需同时拥有 `ultikits.kits.use` |
 
 ## Kit Configuration / 礼包配置
 
