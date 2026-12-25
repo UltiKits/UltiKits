@@ -75,7 +75,8 @@ public class KitCommands extends BaseCommandExecutor {
 
     @CmdMapping(format = "claim <name>")
     @CmdTarget(CmdTarget.CmdTargetType.PLAYER)
-    public void onClaim(@CmdSender Player player, @CmdParam(value = "name", suggest = "suggestKitNames") String name) {
+    public void onClaim(@CmdSender Player player,
+                        @CmdParam(value = "name", suggest = "suggestAvailableKitNames") String name) {
         if (!refusedAsDisabled(player)) {
             KitMessages.claim(messages, kitService, player, name, null, kitService.claimKit(player, name));
         }
@@ -118,6 +119,11 @@ public class KitCommands extends BaseCommandExecutor {
         List<String> conflicting = kitService.conflictingFiles(kit.getName());
         if (!conflicting.isEmpty()) {
             conflict(player, kit.getName(), conflicting);
+            return;
+        }
+        // An editor over items that cannot be read would show an empty grid, and Save would write it over them.
+        if (kit.hasItems() && kitService.deserializeItems(kit.getItems()) == null) {
+            send(player, "kits.editor.items_unreadable", Arg.string("kit", kit.getName()));
             return;
         }
         new KitEditorGui(ui, scheduler, messages, player, kitService, kit, guard).open();
@@ -195,5 +201,10 @@ public class KitCommands extends BaseCommandExecutor {
 
     private List<String> suggestKitNames(Player player) {
         return kitService.getKitNames();
+    }
+
+    /** The kits {@code /kits list} shows the player; the catalogue is in memory, so nothing is read from storage. */
+    private List<String> suggestAvailableKitNames(Player player) {
+        return kitService.getAvailableKits(player).stream().map(KitDefinition::getName).toList();
     }
 }

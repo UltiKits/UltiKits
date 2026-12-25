@@ -37,6 +37,12 @@ Before upgrading, back up `kits/` and claim data. Do not rely on old servers rea
 | `/kits delete <name>` | Delete a kit / 删除礼包 | `ultikits.kits.admin` |
 | `/kits reload` | Reload kit configurations / 重新加载配置 | `ultikits.kits.admin` |
 
+If a kit's stored `items` cannot be read, `/kits edit` does not open it and leaves the kit file unchanged. Restore the
+file from a backup, or set `items: ""` to start with an empty kit, then run `/kits reload`.
+
+如果礼包保存的 `items` 无法读取，`/kits edit` 不会打开它，礼包文件保持不变。请从备份恢复该文件，或把它改为 `items: ""`
+以从空礼包开始，然后执行 `/kits reload`。
+
 ## Permissions / 权限
 
 | Permission | Description |
