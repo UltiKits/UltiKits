@@ -1140,7 +1140,7 @@ class KitServiceImplTest {
 
                 KitServiceImpl spyService = spy(service);
                 injectKit(spyService, kit);
-                doReturn(new ItemStack[]{item}).when(spyService).deserializeItems("someBase64Data");
+                doReturn(new ItemStack[]{item}).when(spyService).readItems(any());
                 when(inventory.getStorageContents()).thenReturn(new ItemStack[36]);
                 return spyService;
             }
@@ -1425,7 +1425,7 @@ class KitServiceImplTest {
 
             ItemStack mockItem1 = mock(ItemStack.class);
             ItemStack mockItem2 = mock(ItemStack.class);
-            doReturn(new ItemStack[]{mockItem1, mockItem2}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{mockItem1, mockItem2}).when(spyService).readItems(any());
 
             ItemStack occupied = mock(ItemStack.class);
             when(occupied.getType()).thenReturn(Material.STONE);
@@ -1451,7 +1451,7 @@ class KitServiceImplTest {
 
             ItemStack mockItem = mock(ItemStack.class);
             when(mockItem.clone()).thenReturn(mockItem);
-            doReturn(new ItemStack[]{mockItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{mockItem}).when(spyService).readItems(any());
 
             when(inventory.getStorageContents()).thenReturn(new ItemStack[36]);
 
@@ -1479,7 +1479,7 @@ class KitServiceImplTest {
 
             ItemStack mockItem = mock(ItemStack.class);
             when(mockItem.clone()).thenReturn(mockItem);
-            doReturn(new ItemStack[]{mockItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{mockItem}).when(spyService).readItems(any());
             when(inventory.getStorageContents()).thenReturn(new ItemStack[36]);
 
             KitService.ClaimResult result = spyService.claimKit(player, "paid");
@@ -1515,7 +1515,7 @@ class KitServiceImplTest {
 
             ItemStack mockItem = mock(ItemStack.class);
             when(mockItem.clone()).thenReturn(mockItem);
-            doReturn(new ItemStack[]{mockItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{mockItem}).when(spyService).readItems(any());
             when(inventory.getStorageContents()).thenReturn(new ItemStack[36]);
 
             KitService.ClaimResult result = spyService.claimKit(player, "freenodeduct");
@@ -1538,7 +1538,7 @@ class KitServiceImplTest {
 
             ItemStack mockItem = mock(ItemStack.class);
             when(mockItem.clone()).thenReturn(mockItem);
-            doReturn(new ItemStack[]{mockItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{mockItem}).when(spyService).readItems(any());
             when(inventory.getStorageContents()).thenReturn(new ItemStack[36]);
 
             spyService.claimKit(player, "tracked");
@@ -1570,7 +1570,7 @@ class KitServiceImplTest {
 
             ItemStack mockItem = mock(ItemStack.class);
             when(mockItem.clone()).thenReturn(mockItem);
-            doReturn(new ItemStack[]{mockItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{mockItem}).when(spyService).readItems(any());
             when(inventory.getStorageContents()).thenReturn(new ItemStack[36]);
 
             KitService.ClaimResult result = spyService.claimKit(player, "reclaim");
@@ -1590,7 +1590,7 @@ class KitServiceImplTest {
 
             ItemStack mockItem = mock(ItemStack.class);
             when(mockItem.clone()).thenReturn(mockItem);
-            doReturn(new ItemStack[]{mockItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{mockItem}).when(spyService).readItems(any());
             when(inventory.getStorageContents()).thenReturn(new ItemStack[36]);
 
             KitService.ClaimResult result = spyService.claimKit(player, "noperm");
@@ -1623,7 +1623,7 @@ class KitServiceImplTest {
 
             ItemStack mockItem = mock(ItemStack.class);
             when(mockItem.clone()).thenReturn(mockItem);
-            doReturn(new ItemStack[]{mockItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{mockItem}).when(spyService).readItems(any());
             when(inventory.getStorageContents()).thenReturn(new ItemStack[36]);
 
             KitService.ClaimResult result = spyService.claimKit(player, "rebuyable");
@@ -1646,7 +1646,7 @@ class KitServiceImplTest {
             when(item1.clone()).thenReturn(item1);
             when(item2.clone()).thenReturn(item2);
             when(item3.clone()).thenReturn(item3);
-            doReturn(new ItemStack[]{item1, item2, item3}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{item1, item2, item3}).when(spyService).readItems(any());
             when(inventory.getStorageContents()).thenReturn(new ItemStack[36]);
 
             KitService.ClaimResult result = spyService.claimKit(player, "multi");
@@ -1669,7 +1669,7 @@ class KitServiceImplTest {
 
             ItemStack mockItem = mock(ItemStack.class);
             when(mockItem.clone()).thenReturn(mockItem);
-            doReturn(new ItemStack[]{mockItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{mockItem}).when(spyService).readItems(any());
 
             ItemStack occupied = mock(ItemStack.class);
             when(occupied.getType()).thenReturn(Material.STONE);
@@ -1768,7 +1768,7 @@ class KitServiceImplTest {
             for (KitDefinition kit : kits) {
                 injectKit(spyService, kit);
             }
-            doReturn(new ItemStack[]{kitItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{kitItem}).when(spyService).readItems(any());
             return spyService;
         }
 
@@ -2057,7 +2057,7 @@ class KitServiceImplTest {
             injectKit(service, kit);
             KitServiceImpl spyService = spy(service);
             injectKit(spyService, kit);
-            doReturn(new ItemStack[]{kitItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{kitItem}).when(spyService).readItems(any());
 
             assertThat(spyService.claimKit(player, "freebie")).isEqualTo(KitService.ClaimResult.SUCCESS);
             verify(inventory).addItem(kitItem);
@@ -2182,7 +2182,7 @@ class KitServiceImplTest {
             kit.setPlayerCommands(Collections.singletonList("reward " + name));
             KitServiceImpl spyService = spy(service);
             injectKit(spyService, kit);
-            doReturn(new ItemStack[]{kitItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{kitItem}).when(spyService).readItems(any());
             return spyService;
         }
 
@@ -2377,7 +2377,7 @@ class KitServiceImplTest {
             kit.setItems("someBase64Data");
             KitServiceImpl spyService = spy(service);
             injectKit(spyService, kit);
-            doReturn(new ItemStack[]{stack}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{stack}).when(spyService).readItems(any());
             return spyService;
         }
 
@@ -2535,7 +2535,7 @@ class KitServiceImplTest {
             KitServiceImpl spyService = spy(service);
             injectKit(spyService, kit);
             doReturn(new ItemStack[]{new ItemStack(Material.COBBLESTONE, 32), new ItemStack(Material.COBBLESTONE, 32)})
-                    .when(spyService).deserializeItems("someBase64Data");
+                    .when(spyService).readItems(any());
 
             assertThat(spyService.claimKit(player, "halves")).isEqualTo(KitService.ClaimResult.SUCCESS);
             assertThat(count(Material.COBBLESTONE)).isEqualTo(64);
@@ -4482,7 +4482,7 @@ class KitServiceImplTest {
             injectKit(spyService, kit);
             ItemStack item = mock(ItemStack.class);
             when(item.clone()).thenReturn(item);
-            doReturn(new ItemStack[]{item}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{item}).when(spyService).readItems(any());
             return kit;
         }
 
@@ -4792,7 +4792,7 @@ class KitServiceImplTest {
 
             ItemStack mockItem = mock(ItemStack.class);
             when(mockItem.clone()).thenReturn(mockItem);
-            doReturn(new ItemStack[]{mockItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{mockItem}).when(spyService).readItems(any());
 
             PlayerInventory inventory = player.getInventory();
             when(inventory.getStorageContents()).thenReturn(new ItemStack[36]);
@@ -4829,7 +4829,7 @@ class KitServiceImplTest {
 
             ItemStack mockItem = mock(ItemStack.class);
             when(mockItem.clone()).thenReturn(mockItem);
-            doReturn(new ItemStack[]{mockItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{mockItem}).when(spyService).readItems(any());
 
             PlayerInventory inventory = player.getInventory();
             when(inventory.getStorageContents()).thenReturn(new ItemStack[36]);
@@ -4861,7 +4861,7 @@ class KitServiceImplTest {
 
             ItemStack mockItem = mock(ItemStack.class);
             when(mockItem.clone()).thenReturn(mockItem);
-            doReturn(new ItemStack[]{mockItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{mockItem}).when(spyService).readItems(any());
 
             PlayerInventory inventory = player.getInventory();
             when(inventory.getStorageContents()).thenReturn(new ItemStack[36]);
@@ -4884,7 +4884,7 @@ class KitServiceImplTest {
 
             ItemStack mockItem = mock(ItemStack.class);
             when(mockItem.clone()).thenReturn(mockItem);
-            doReturn(new ItemStack[]{mockItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{mockItem}).when(spyService).readItems(any());
 
             PlayerInventory inventory = player.getInventory();
             when(inventory.getStorageContents()).thenReturn(new ItemStack[36]);
@@ -4907,7 +4907,7 @@ class KitServiceImplTest {
 
             ItemStack mockItem = mock(ItemStack.class);
             when(mockItem.clone()).thenReturn(mockItem);
-            doReturn(new ItemStack[]{mockItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{mockItem}).when(spyService).readItems(any());
 
             PlayerInventory inventory = player.getInventory();
             when(inventory.getStorageContents()).thenReturn(new ItemStack[36]);
@@ -4930,7 +4930,7 @@ class KitServiceImplTest {
 
             ItemStack mockItem = mock(ItemStack.class);
             when(mockItem.clone()).thenReturn(mockItem);
-            doReturn(new ItemStack[]{mockItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{mockItem}).when(spyService).readItems(any());
 
             PlayerInventory inventory = player.getInventory();
             when(inventory.getStorageContents()).thenReturn(new ItemStack[36]);
@@ -4962,7 +4962,7 @@ class KitServiceImplTest {
 
             ItemStack mockItem = mock(ItemStack.class);
             when(mockItem.clone()).thenReturn(mockItem);
-            doReturn(new ItemStack[]{mockItem}).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[]{mockItem}).when(spyService).readItems(any());
 
             PlayerInventory inventory = player.getInventory();
             when(inventory.getStorageContents()).thenReturn(new ItemStack[36]);
@@ -5730,7 +5730,7 @@ class KitServiceImplTest {
             KitServiceImpl spyService = spy(service);
             injectKit(spyService, kit);
 
-            doReturn(new ItemStack[0]).when(spyService).deserializeItems("someBase64Data");
+            doReturn(new ItemStack[0]).when(spyService).readItems(any());
 
             KitService.ClaimResult result = spyService.claimKit(player, "emptyresult");
             assertThat(result).isEqualTo(KitService.ClaimResult.EMPTY_KIT);
@@ -5746,7 +5746,7 @@ class KitServiceImplTest {
             KitServiceImpl spyService = spy(service);
             injectKit(spyService, kit);
 
-            doReturn(null).when(spyService).deserializeItems("someBase64Data");
+            doReturn(null).when(spyService).readItems(any());
 
             KitService.ClaimResult result = spyService.claimKit(player, "nullresult");
             assertThat(result).isEqualTo(KitService.ClaimResult.EMPTY_KIT);

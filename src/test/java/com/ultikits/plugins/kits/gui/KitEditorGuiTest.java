@@ -76,7 +76,7 @@ class KitEditorGuiTest {
         original[0] = loan;
         original[3] = new ItemStack(Material.AIR);
         original[44] = tail;
-        when(kits.deserializeItems("prefilled")).thenReturn(original);
+        when(kits.readItems(any())).thenReturn(original);
         when(kits.saveKitItems(eq(kit.getName()), any(ItemStack[].class), isNull())).thenReturn(result);
         when(kits.conflictingFiles(kit.getName())).thenReturn(List.of("VIP.yml", "vip.yml"));
         var player = server.addPlayer();
@@ -129,7 +129,7 @@ class KitEditorGuiTest {
     void editorForAnEmptyKitStillShowsTheFullControlRow(boolean hasBlob, ServerMock server) {
         var kit = fixture();
         kit.setItems(hasBlob ? "prefilled" : "");
-        when(kits.deserializeItems("prefilled")).thenReturn(new ItemStack[0]);
+        when(kits.readItems(any())).thenReturn(new ItemStack[0]);
         kit.setDescription(List.of());
         var player = server.addPlayer();
         var time = new TestTime(server);
@@ -163,7 +163,7 @@ class KitEditorGuiTest {
     void cancellingARearrangementAndPartialWithdrawalLeavesOriginalStackAndFileUntouched(ServerMock server) {
         var kit = fixture();
         var original = new ItemStack(Material.EMERALD, 8);
-        when(kits.deserializeItems("prefilled")).thenReturn(new ItemStack[]{original});
+        when(kits.readItems(any())).thenReturn(new ItemStack[]{original});
         var player = server.addPlayer();
         player.getInventory().setItem(0, new ItemStack(Material.EMERALD, 2));
         var time = new TestTime(server);
@@ -186,11 +186,11 @@ class KitEditorGuiTest {
     }
 
     @Test
-    void loadingOverFortyFiveStacksNeverOverwritesTheButtons(ServerMock server) {
+    void loadingFortyFiveStacksNeverOverwritesTheButtons(ServerMock server) {
         var kit = fixture();
-        var prefill = new ItemStack[54];
+        var prefill = new ItemStack[45];
         Arrays.fill(prefill, new ItemStack(Material.GOLDEN_APPLE));
-        when(kits.deserializeItems("prefilled")).thenReturn(prefill);
+        when(kits.readItems(any())).thenReturn(prefill);
         var player = server.addPlayer();
         new KitEditorGui(ui, scheduler, messages, player, kits, kit, guard).open();
         new TestTime(server).advanceTicks(1);

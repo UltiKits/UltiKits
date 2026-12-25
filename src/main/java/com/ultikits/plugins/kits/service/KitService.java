@@ -205,6 +205,22 @@ public interface KitService {
 
     String serializeItems(ItemStack[] items);
 
+    /**
+     * Reads a kit's stored items. When they cannot be read, one console error names the kit, its file and the reason.
+     * <p>
+     * 读取礼包保存的物品；无法读取时记录一条包含礼包名、文件名和原因的错误日志。
+     *
+     * @param kit the kit / 礼包
+     * @return the items, or {@code null} when the kit has none or they cannot be read / 物品；没有或无法读取时为 {@code null}
+     */
+    @Nullable
+    ItemStack[] readItems(KitDefinition kit);
+
+    /**
+     * Reads serialized items that are not tied to a kit; {@link #readItems} is the one that can name the kit.
+     * <p>
+     * 读取与具体礼包无关的序列化物品；需要在日志中写明礼包时使用 {@link #readItems}。
+     */
     @Nullable
     ItemStack[] deserializeItems(String data);
 }

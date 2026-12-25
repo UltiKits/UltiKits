@@ -46,6 +46,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /**
@@ -704,7 +705,7 @@ public class KitServiceImpl implements KitService {
             return validationResult;
         }
 
-        ItemStack[] items = deserializeItems(kit.getItems());
+        ItemStack[] items = readItems(kit);
         if (items == null || items.length == 0) {
             return ClaimResult.EMPTY_KIT;
         }
@@ -1085,7 +1086,25 @@ public class KitServiceImpl implements KitService {
 
     @Nullable
     @Override
+    public ItemStack[] readItems(KitDefinition kit) {
+        return decodeItems(kit.getItems(), reason -> logText("kits.log.kit_items_unreadable",
+                Arg.string("kit", String.valueOf(kit.getName())), Arg.string("file", kitFileLabel(kit)), Arg.string("reason", reason)));
+    }
+
+    /** The file the kit was loaded from, or the files that load as it when the kit keeps no snapshot. */
+    private String kitFileLabel(KitDefinition kit) {
+        return kit.getLoadedFrom() != null ? kit.getLoadedFrom().getFile().getName()
+                : String.join(", ", kitFileNames(kit.getName()));
+    }
+
+    @Nullable
+    @Override
     public ItemStack[] deserializeItems(String data) {
+        return decodeItems(data, reason -> logText("kits.log.deserialize_failed", Arg.string("reason", reason)));
+    }
+
+    @Nullable
+    private ItemStack[] decodeItems(String data, UnaryOperator<String> failureLine) {
         if (data == null || data.isEmpty()) {
             return null;
         }
@@ -1107,8 +1126,7 @@ public class KitServiceImpl implements KitService {
             return items.toArray(new ItemStack[0]);
         } catch (IOException | ClassNotFoundException | RuntimeException e) {
             // Damaged text also fails as IllegalArgumentException (not Base64) or ClassCastException (not an item).
-            logger.error(logText("kits.log.deserialize_failed", Arg.string("reason",
-                    e.getClass().getSimpleName() + ": " + e.getMessage())));
+            logger.error(failureLine.apply(e.getClass().getSimpleName() + ": " + e.getMessage()));
             return null;
         }
     }
