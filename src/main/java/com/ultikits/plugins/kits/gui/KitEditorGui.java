@@ -36,12 +36,14 @@ import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 public class KitEditorGui extends DeclarativeGui {
-    private static final int ITEM_SLOTS = 45;
+    /** The most item stacks the editor can show. */
+    public static final int ITEM_SLOTS = 45;
     private static final int SAVE_SLOT = 45;
     private static final int INFO_SLOT = 49;
     private static final int CANCEL_SLOT = 53;
@@ -76,17 +78,28 @@ public class KitEditorGui extends DeclarativeGui {
 
     private List<ItemStack> loadBaseline() {
         List<ItemStack> baseline = new ArrayList<>(Collections.nCopies(ITEM_SLOTS, ItemStack.empty()));
-        ItemStack[] items = kit.hasItems() ? kitService.deserializeItems(kit.getItems()) : new ItemStack[0];
+        ItemStack[] items = kit.hasItems() ? kitService.readItems(kit) : new ItemStack[0];
         if (items == null) {
             // Save would write the empty grid over the stored items. The opener tells the administrator first.
             throw new IllegalStateException("The stored items of kit " + kit.getName() + " cannot be read");
         }
-        for (int index = 0; index < Math.min(items.length, ITEM_SLOTS); index++) {
-            if (items[index] != null) {
-                baseline.set(index, items[index]);
+        // Empty entries keep their place while everything fits; past the grid's end they give way to real stacks.
+        List<ItemStack> shown = items.length <= ITEM_SLOTS ? Arrays.asList(items) : stacks(items);
+        if (shown.size() > ITEM_SLOTS) {
+            throw new IllegalStateException("Kit " + kit.getName() + " stores " + shown.size()
+                    + " item stacks, more than the " + ITEM_SLOTS + " the editor shows");
+        }
+        for (int index = 0; index < shown.size(); index++) {
+            if (shown.get(index) != null) {
+                baseline.set(index, shown.get(index));
             }
         }
         return baseline;
+    }
+
+    /** The real stacks among a kit's stored items, in order. */
+    public static List<ItemStack> stacks(ItemStack[] items) {
+        return Arrays.stream(items).filter(item -> item != null && !item.isEmpty()).toList();
     }
 
     private static Text title(Messages messages, KitDefinition kit, Player player) {

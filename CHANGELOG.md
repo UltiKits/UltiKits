@@ -5,6 +5,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 本文件记录本项目的所有重要更改，格式基于 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)。
 
+## [Unreleased]
+
+### Fixed
+
+- `/kits edit` no longer opens a kit that stores more item stacks than the editor can show (45). Before, Save kept only the stacks it showed and deleted the rest. The administrator is now told how many stacks the kit has and what to do, and the kit file is not changed. Listing and claiming such a kit work as before. The text can be customized as `kits.editor.too_many_items`.
+- 礼包保存的物品超过编辑器能显示的 45 组时，`/kits edit` 不再打开该礼包。此前点击保存只会保留显示出来的物品，其余会被删除。现在会告知管理员礼包有多少组物品、该怎么办，礼包文件不会改变。列出和领取这种礼包与之前一样。文案可通过 `kits.editor.too_many_items` 自定义。
+- When a kit's stored items cannot be read, the console error now names the kit and its file. The text can be customized as `kits.log.kit_items_unreadable`, which replaces `kits.log.deserialize_failed` for kits.
+- 礼包保存的物品无法读取时，控制台错误日志现在会写明是哪个礼包和哪个文件。文案可通过 `kits.log.kit_items_unreadable` 自定义，它在礼包相关日志中取代 `kits.log.deserialize_failed`。
+
 ## [4.0.1] - 2026-12-25
 
 Requires UltiTools-API 7.8.0 or later. If you are upgrading from a version earlier than 4.0.0, read the 4.0.0 upgrade notes first.

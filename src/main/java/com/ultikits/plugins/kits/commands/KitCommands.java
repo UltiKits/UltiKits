@@ -21,6 +21,7 @@ import com.ultikits.ultitools.text.Text;
 import com.ultikits.ultitools.ui.UiService;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 import java.time.Clock;
 import java.util.List;
@@ -121,10 +122,19 @@ public class KitCommands extends BaseCommandExecutor {
             conflict(player, kit.getName(), conflicting);
             return;
         }
-        // An editor over items that cannot be read would show an empty grid, and Save would write it over them.
-        if (kit.hasItems() && kitService.deserializeItems(kit.getItems()) == null) {
-            send(player, "kits.editor.items_unreadable", Arg.string("kit", kit.getName()));
-            return;
+        if (kit.hasItems()) {
+            // Save writes what the grid shows, so a kit the grid cannot show in full would lose the rest.
+            ItemStack[] items = kitService.readItems(kit);
+            if (items == null) {
+                send(player, "kits.editor.items_unreadable", Arg.string("kit", kit.getName()));
+                return;
+            }
+            int stacks = KitEditorGui.stacks(items).size();
+            if (stacks > KitEditorGui.ITEM_SLOTS) {
+                send(player, "kits.editor.too_many_items", Arg.string("kit", kit.getName()),
+                        Arg.number("count", stacks), Arg.number("max", KitEditorGui.ITEM_SLOTS));
+                return;
+            }
         }
         new KitEditorGui(ui, scheduler, messages, player, kitService, kit, guard).open();
     }

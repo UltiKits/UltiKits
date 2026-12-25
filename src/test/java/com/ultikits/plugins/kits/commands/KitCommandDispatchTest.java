@@ -13,6 +13,11 @@ import com.ultikits.ultitools.text.Messages;
 import com.ultikits.ultitools.ui.UiService;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryAction;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.io.BukkitObjectOutputStream;
 import org.junit.jupiter.api.AfterEach;
@@ -21,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
@@ -31,6 +37,11 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Objects;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -140,6 +151,138 @@ class KitCommandDispatchTest {
         assertThat(replies(admin)).containsExactly("Kit is empty");
         assertThat(admin.getInventory().isEmpty()).isTrue();
         assertThat(kits.getRemainingCooldown(admin, kits.getKit("damaged"))).as("not recorded as claimed").isZero();
+    }
+
+    @Test
+    void editRefusesAKitWithMoreStacksThanTheEditorShowsAndLeavesItsFileAlone() throws IOException {
+        byte[] original = write("open", "# keep me\nitems: \"" + stored(stones(46)) + "\"\n");
+
+        assertThat(server.dispatchCommand(admin, "kits edit open")).isTrue();
+        new TestTime(server).advanceTicks(1);
+
+        assertThat(replies(admin)).containsExactly("Kit open was not opened: it stores 46 item stacks, but the editor "
+                + "shows at most 45, and saving would delete the rest. The kit file is unchanged and the kit works as before. "
+                + "To change its contents, put the new items in your inventory and create another kit with /kits create.");
+        assertThat(admin.getOpenInventory().getTopInventory()).isNull();
+        assertThat(Files.readAllBytes(file("open"))).isEqualTo(original);
+        var kit = kits.getKit("open");
+        assertThatThrownBy(() -> new KitEditorGui(ui, scheduler, messages, admin, kits, kit, guard))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("open");
+    }
+
+    @Test
+    void aKitThatFillsTheEditorKeepsEveryStackWhenSaved() throws IOException {
+        ItemStack[] full = stones(45);
+        full[44].setAmount(99); // more than the item's own maximum, as another plugin can store it
+        write("open", "items: \"" + stored(full) + "\"\n");
+
+        saveUnchanged();
+
+        assertThat(replies(admin)).containsExactly("Saved kit: open");
+        kits.loadKits();
+        assertThat(kits.deserializeItems(kits.getKit("open").getItems())).containsExactly(full);
+    }
+
+    /** Empty entries are not stacks, but they must not push a real stack out of the editor's range. */
+    @Test
+    void emptyEntriesNeverPushAStackOutOfTheEditor() throws IOException {
+        ItemStack[] sparse = new ItemStack[60];
+        sparse[2] = new ItemStack(Material.STONE);
+        sparse[59] = new ItemStack(Material.EMERALD, 7);
+        write("open", "items: \"" + stored(sparse) + "\"\n");
+
+        saveUnchanged();
+
+        assertThat(replies(admin)).containsExactly("Saved kit: open");
+        assertThat(kits.deserializeItems(kits.getKit("open").getItems())).containsExactly(sparse[2], sparse[59]);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void saveKeepsAFileThatGrewWhileTheEditorWasOpen(boolean reloaded) throws IOException {
+        write("open", "items: \"" + stored(stones(2)) + "\"\n");
+        server.dispatchCommand(admin, "kits edit open");
+        new TestTime(server).advanceTicks(1);
+        String grown = "items: \"" + stored(stones(50)) + "\"\n";
+        Files.writeString(file("open"), grown);
+        if (reloaded) {
+            kits.loadKits();
+        }
+
+        clickSave();
+
+        assertThat(replies(admin)).singleElement().asString().startsWith("Kit open was not saved: its file changed on disk");
+        assertThat(Files.readString(file("open"))).isEqualTo(grown);
+    }
+
+    @Test
+    void aKitLargerThanTheEditorIsStillListedAndClaimedInFull() throws IOException {
+        byte[] original = write("open", "displayName: Big\nitems: \"" + stored(stones(50)) + "\"\n");
+
+        server.dispatchCommand(admin, "kits list");
+        assertThat(replies(admin)).contains("open - Big");
+        server.dispatchCommand(admin, "kits claim open");
+
+        assertThat(replies(admin)).containsExactly("Successfully claimed kit: open");
+        assertThat(Stream.of(admin.getInventory().getStorageContents()).filter(Objects::nonNull)
+                .mapToInt(ItemStack::getAmount).sum()).isEqualTo(Stream.of(stones(50)).mapToInt(ItemStack::getAmount).sum());
+        assertThat(Files.readAllBytes(file("open"))).isEqualTo(original);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"edit", "claim"})
+    void theLogNamesTheKitAndFileWhoseItemsCannotBeRead(String action) throws IOException {
+        write("damaged", "items: \"not base64!\"\n");
+        var lines = new ArrayList<String>();
+        var handler = new Handler() {
+            @Override
+            public void publish(LogRecord entry) {
+                lines.add(entry.getMessage());
+            }
+
+            @Override
+            public void flush() {
+                // Nothing is buffered.
+            }
+
+            @Override
+            public void close() {
+                // Nothing to release.
+            }
+        };
+        Logger root = Logger.getLogger("");
+        root.addHandler(handler);
+        plugin().getLogger().addHandler(handler);
+        try {
+            server.dispatchCommand(admin, "kits " + action + " damaged");
+        } finally {
+            root.removeHandler(handler);
+            plugin().getLogger().removeHandler(handler);
+        }
+
+        assertThat(lines.stream().distinct().filter(line -> line.contains("Failed to deserialize"))).singleElement().asString()
+                .contains("Failed to deserialize the items of kit damaged (file damaged.yml): IllegalArgumentException: ");
+    }
+
+    /** One more stone per stack, so a lost or reordered stack shows. */
+    private static ItemStack[] stones(int stacks) {
+        return IntStream.range(0, stacks).mapToObj(index -> new ItemStack(Material.STONE, index + 1)).toArray(ItemStack[]::new);
+    }
+
+    private String stored(ItemStack[] items) {
+        return kits.serializeItems(items).replaceAll("\\s", "");
+    }
+
+    private void saveUnchanged() {
+        server.dispatchCommand(admin, "kits edit open");
+        new TestTime(server).advanceTicks(1);
+        clickSave();
+    }
+
+    private void clickSave() {
+        server.getPluginManager().callEvent(new InventoryClickEvent(admin.getOpenInventory(),
+                InventoryType.SlotType.CONTAINER, 45, ClickType.LEFT, InventoryAction.PICKUP_ALL));
+        new TestTime(server).advanceTicks(3);
     }
 
     @Test
