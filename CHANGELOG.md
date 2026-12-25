@@ -14,11 +14,11 @@ Requires UltiTools-API 7.8.0 or later.
 - **Kits that store more than 45 item stacks:** they can still be listed and claimed, but `/kits edit` no longer opens
   them. If you saved such a kit in the editor of an older version, the stacks after the 45th are already gone; restore
   the kit file from a backup. To change the contents of such a kit:
-  1. Put the new items in your inventory and run `/kits create <new name>`. It takes up to 36 stacks from the inventory
-     and hotbar.
-  2. Copy every setting except `items` from the old kit file into the new one, then run `/kits reload`.
-  3. Run `/kits delete <old name>`. The new kit has its own claim records, so players who already claimed a one-time kit
-     can claim the new one.
+  1. Back up the kit file outside the `kits` folder, because every `.yml` file in that folder loads as a kit. Replace the
+     whole `items` value in the original with `""`, then run `/kits reload`. Until you save new items, nobody can claim
+     the kit and nothing is charged.
+  2. Run `/kits edit <name>`, put in the new items (up to 45 stacks) and click Save. The other settings and the claim
+     records stay as they were.
 - **A customized `kits.log.deserialize_failed`:** kits no longer use this text. When a kit's items cannot be read, the
   console error now uses `kits.log.kit_items_unreadable`. Write your text again under the new key; it can use `<kit>`,
   `<file>` and `<reason>`.
@@ -38,9 +38,9 @@ this order:
 
 - **保存了超过 45 组物品的礼包：** 仍可列出和领取，但 `/kits edit` 不再打开它。如果你在旧版本的编辑器里保存过这种礼包，
   第 45 组之后的物品已经丢失，请从备份恢复礼包文件。要更换这种礼包的内容：
-  1. 把新物品放进背包，执行 `/kits create <新名字>`。它最多取背包和快捷栏里的 36 组物品。
-  2. 把旧礼包文件里除 `items` 以外的设置都抄到新文件，然后执行 `/kits reload`。
-  3. 执行 `/kits delete <旧名字>`。新礼包的领取记录单独计算，已经领过一次性礼包的玩家可以再领新的。
+  1. 把礼包文件备份到 `kits` 文件夹之外，因为该文件夹里的每个 `.yml` 文件都会作为礼包加载。把原文件中 `items` 的整个值改为 `""`，
+     然后执行 `/kits reload`。保存新物品之前，没有人能领取这个礼包，也不会扣费。
+  2. 执行 `/kits edit <名字>`，放入新物品（最多 45 组），点击保存。其他设置和领取记录保持不变。
 - **自定义过 `kits.log.deserialize_failed`：** 礼包不再使用这条文案。礼包物品无法读取时，控制台错误日志现在使用
   `kits.log.kit_items_unreadable`。请在新键下重新写一遍，可以使用 `<kit>`、`<file>` 和 `<reason>`。
 
