@@ -126,9 +126,10 @@ class KitEditorGuiTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void editorWithoutDecodedItemsStillShowsTheFullControlRow(boolean hasBlob, ServerMock server) {
+    void editorForAnEmptyKitStillShowsTheFullControlRow(boolean hasBlob, ServerMock server) {
         var kit = fixture();
         kit.setItems(hasBlob ? "prefilled" : "");
+        when(kits.deserializeItems("prefilled")).thenReturn(new ItemStack[0]);
         kit.setDescription(List.of());
         var player = server.addPlayer();
         var time = new TestTime(server);

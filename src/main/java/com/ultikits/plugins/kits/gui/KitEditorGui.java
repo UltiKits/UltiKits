@@ -76,12 +76,14 @@ public class KitEditorGui extends DeclarativeGui {
 
     private List<ItemStack> loadBaseline() {
         List<ItemStack> baseline = new ArrayList<>(Collections.nCopies(ITEM_SLOTS, ItemStack.empty()));
-        ItemStack[] items = kit.hasItems() ? kitService.deserializeItems(kit.getItems()) : null;
-        if (items != null) {
-            for (int index = 0; index < Math.min(items.length, ITEM_SLOTS); index++) {
-                if (items[index] != null) {
-                    baseline.set(index, items[index]);
-                }
+        ItemStack[] items = kit.hasItems() ? kitService.deserializeItems(kit.getItems()) : new ItemStack[0];
+        if (items == null) {
+            // Save would write the empty grid over the stored items. The opener tells the administrator first.
+            throw new IllegalStateException("The stored items of kit " + kit.getName() + " cannot be read");
+        }
+        for (int index = 0; index < Math.min(items.length, ITEM_SLOTS); index++) {
+            if (items[index] != null) {
+                baseline.set(index, items[index]);
             }
         }
         return baseline;

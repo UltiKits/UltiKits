@@ -1094,16 +1094,21 @@ public class KitServiceImpl implements KitService {
             BukkitObjectInputStream dataInput = new BukkitObjectInputStream(inputStream);
 
             int size = dataInput.readInt();
-            ItemStack[] items = new ItemStack[size];
-
+            if (size < 0) {
+                throw new StreamCorruptedException("item count " + size);
+            }
+            // Grown as items arrive: a damaged count must not decide how much memory is allocated.
+            List<ItemStack> items = new ArrayList<>();
             for (int i = 0; i < size; i++) {
-                items[i] = (ItemStack) dataInput.readObject();
+                items.add((ItemStack) dataInput.readObject());
             }
 
             dataInput.close();
-            return items;
-        } catch (IOException | ClassNotFoundException e) {
-            logger.error(logText("kits.log.deserialize_failed", Arg.string("reason", String.valueOf(e.getMessage()))));
+            return items.toArray(new ItemStack[0]);
+        } catch (IOException | ClassNotFoundException | RuntimeException e) {
+            // Damaged text also fails as IllegalArgumentException (not Base64) or ClassCastException (not an item).
+            logger.error(logText("kits.log.deserialize_failed", Arg.string("reason",
+                    e.getClass().getSimpleName() + ": " + e.getMessage())));
             return null;
         }
     }

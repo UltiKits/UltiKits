@@ -5,6 +5,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 本文件记录本项目的所有重要更改，格式基于 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)。
 
+## [Unreleased]
+
+### Fixed
+
+- `/kits edit` no longer opens a kit whose stored items cannot be read. Before, the editor could open empty, and Save then replaced the stored items. The administrator is now told why, and the kit file is not changed. The text can be customized as `kits.editor.items_unreadable`.
+- 礼包保存的物品无法读取时，`/kits edit` 不再打开该礼包。此前编辑器可能以空白状态打开，点击保存就会覆盖原有物品。现在会告知管理员原因，礼包文件不会改变。文案可通过 `kits.editor.items_unreadable` 自定义。
+- Claiming a kit whose stored items are damaged now always answers `Kit is empty`. Some kinds of damage used to show `Command execution failed` with an internal error. Nothing is charged or recorded, as before.
+- 领取物品数据损坏的礼包时，现在一律提示「礼包内容为空」。此前某些损坏会显示「命令执行出错」和内部错误。与之前一样，不扣费，也不记录领取。
+- Tab completion for `/kits claim` suggests only the kits that `/kits list` shows to that player. Completion for `/kits edit` and `/kits delete` is unchanged.
+- `/kits claim` 的 Tab 补全只列出该玩家在 `/kits list` 中能看到的礼包。`/kits edit` 和 `/kits delete` 的补全不变。
+
 ## [4.0.0] - 2026-12-24
 
 ### Changed
