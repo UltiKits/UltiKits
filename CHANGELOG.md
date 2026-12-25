@@ -5,14 +5,59 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 本文件记录本项目的所有重要更改，格式基于 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)。
 
-## [Unreleased]
+## [4.0.2] - 2026-12-25
+
+Requires UltiTools-API 7.8.0 or later.
+
+**Check before updating:**
+
+- **Kits that store more than 45 item stacks:** they can still be listed and claimed, but `/kits edit` no longer opens
+  them. If you saved such a kit in the editor of an older version, the stacks after the 45th are already gone; restore
+  the kit file from a backup. To change the contents of such a kit:
+  1. Put the new items in your inventory and run `/kits create <new name>`. It takes up to 36 stacks from the inventory
+     and hotbar.
+  2. Copy every setting except `items` from the old kit file into the new one, then run `/kits reload`.
+  3. Run `/kits delete <old name>`. The new kit has its own claim records, so players who already claimed a one-time kit
+     can claim the new one.
+- **A customized `kits.log.deserialize_failed`:** kits no longer use this text. When a kit's items cannot be read, the
+  console error now uses `kits.log.kit_items_unreadable`. Write your text again under the new key; it can use `<kit>`,
+  `<file>` and `<reason>`.
+
+When updating from an older version, first read each of these changelog sections that is newer than your version, in
+this order:
+
+1. [2.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.2/CHANGELOG.md#200---2026-10-21)
+2. [2.1.0](https://github.com/UltiKits/UltiKits/blob/v4.0.2/CHANGELOG.md#210---2026-11-09)
+3. [3.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.2/CHANGELOG.md#300---2026-12-07)
+4. [4.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.2/CHANGELOG.md#400---2026-12-24)
+5. [4.0.1](https://github.com/UltiKits/UltiKits/blob/v4.0.2/CHANGELOG.md#401---2026-12-25)
+
+需要 UltiTools-API 7.8.0 或更高版本。
+
+**升级前先检查：**
+
+- **保存了超过 45 组物品的礼包：** 仍可列出和领取，但 `/kits edit` 不再打开它。如果你在旧版本的编辑器里保存过这种礼包，
+  第 45 组之后的物品已经丢失，请从备份恢复礼包文件。要更换这种礼包的内容：
+  1. 把新物品放进背包，执行 `/kits create <新名字>`。它最多取背包和快捷栏里的 36 组物品。
+  2. 把旧礼包文件里除 `items` 以外的设置都抄到新文件，然后执行 `/kits reload`。
+  3. 执行 `/kits delete <旧名字>`。新礼包的领取记录单独计算，已经领过一次性礼包的玩家可以再领新的。
+- **自定义过 `kits.log.deserialize_failed`：** 礼包不再使用这条文案。礼包物品无法读取时，控制台错误日志现在使用
+  `kits.log.kit_items_unreadable`。请在新键下重新写一遍，可以使用 `<kit>`、`<file>` 和 `<reason>`。
+
+从更早的版本升级时，请先按下面的顺序，阅读更新日志里比你当前版本新的每一节：
+
+1. [2.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.2/CHANGELOG.md#200---2026-10-21)
+2. [2.1.0](https://github.com/UltiKits/UltiKits/blob/v4.0.2/CHANGELOG.md#210---2026-11-09)
+3. [3.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.2/CHANGELOG.md#300---2026-12-07)
+4. [4.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.2/CHANGELOG.md#400---2026-12-24)
+5. [4.0.1](https://github.com/UltiKits/UltiKits/blob/v4.0.2/CHANGELOG.md#401---2026-12-25)
 
 ### Fixed
 
 - `/kits edit` no longer opens a kit that stores more item stacks than the editor can show (45). Before, Save kept only the stacks it showed and deleted the rest. The administrator is now told how many stacks the kit has and what to do, and the kit file is not changed. Listing and claiming such a kit work as before. The text can be customized as `kits.editor.too_many_items`.
 - 礼包保存的物品超过编辑器能显示的 45 组时，`/kits edit` 不再打开该礼包。此前点击保存只会保留显示出来的物品，其余会被删除。现在会告知管理员礼包有多少组物品、该怎么办，礼包文件不会改变。列出和领取这种礼包与之前一样。文案可通过 `kits.editor.too_many_items` 自定义。
-- When a kit's stored items cannot be read, the console error now names the kit and its file. The text can be customized as `kits.log.kit_items_unreadable`, which replaces `kits.log.deserialize_failed` for kits.
-- 礼包保存的物品无法读取时，控制台错误日志现在会写明是哪个礼包和哪个文件。文案可通过 `kits.log.kit_items_unreadable` 自定义，它在礼包相关日志中取代 `kits.log.deserialize_failed`。
+- When a kit's stored items cannot be read, the console error now names the kit and its file. The text can be customized as `kits.log.kit_items_unreadable`.
+- 礼包保存的物品无法读取时，控制台错误日志现在会写明是哪个礼包和哪个文件。文案可通过 `kits.log.kit_items_unreadable` 自定义。
 
 ## [4.0.1] - 2026-12-25
 

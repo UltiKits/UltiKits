@@ -44,10 +44,13 @@ file from a backup, or set `items: ""` to start with an empty kit, then run `/ki
 以从空礼包开始，然后执行 `/kits reload`。
 
 The editor shows at most 45 item stacks. `/kits edit` does not open a kit that stores more and leaves the kit file
-unchanged; the kit can still be listed and claimed. To change its contents, create another kit with `/kits create`.
+unchanged; the kit can still be listed and claimed. To change its contents, put the new items in your inventory and run
+`/kits create <new name>`, which takes up to 36 stacks. Copy every setting except `items` from the old kit file into the
+new one, run `/kits reload`, then `/kits delete <old name>`. The new kit has its own claim records.
 
 编辑器最多显示 45 组物品。礼包保存的物品超过 45 组时，`/kits edit` 不会打开它，礼包文件保持不变，仍可列出和领取。
-如需更换内容，请用 `/kits create` 另建一个礼包。
+如需更换内容，请把新物品放进背包，执行 `/kits create <新名字>`（最多 36 组），把旧礼包文件里除 `items` 以外的设置抄到新文件，
+执行 `/kits reload`，再执行 `/kits delete <旧名字>`。新礼包的领取记录单独计算。
 
 ## Permissions / 权限
 
