@@ -7,12 +7,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [4.0.1] - 2026-12-25
 
+Requires UltiTools-API 7.8.0 or later. If you are upgrading from a version earlier than 4.0.0, read the 4.0.0 upgrade notes first.
+
+需要 UltiTools-API 7.8.0 或更高版本。从 4.0.0 以前的版本升级，请先阅读 4.0.0 的升级说明。
+
 ### Fixed
 
 - `/kits edit` no longer opens a kit whose stored items cannot be read. Before, the editor could open empty, and Save then replaced the stored items. The administrator is now told why, and the kit file is not changed. The text can be customized as `kits.editor.items_unreadable`.
 - 礼包保存的物品无法读取时，`/kits edit` 不再打开该礼包。此前编辑器可能以空白状态打开，点击保存就会覆盖原有物品。现在会告知管理员原因，礼包文件不会改变。文案可通过 `kits.editor.items_unreadable` 自定义。
-- Claiming a kit whose stored items are damaged now always answers `Kit is empty`. Some kinds of damage used to show `Command execution failed` with an internal error. Nothing is charged or recorded, as before.
-- 领取物品数据损坏的礼包时，现在一律提示「礼包内容为空」。此前某些损坏会显示「命令执行出错」和内部错误。与之前一样，不扣费，也不记录领取。
+- When a player meets all other claim conditions, claiming a kit whose stored items are damaged now always answers `Kit is empty`. Otherwise the reply still names the condition that is not met, such as permission, level, balance or cooldown. Some kinds of damage used to show `Command execution failed` with an internal error. Nothing is charged or recorded, as before.
+- 玩家满足其他所有领取条件时，领取物品数据损坏的礼包现在一律提示「礼包内容为空」。不满足时，仍提示未满足的条件，例如权限、等级、余额或冷却时间。此前某些损坏会显示「命令执行出错」和内部错误。与之前一样，不扣费，也不记录领取。
 - Tab completion for `/kits claim` suggests only the kits that `/kits list` shows to that player. Completion for `/kits edit` and `/kits delete` is unchanged.
 - `/kits claim` 的 Tab 补全只列出该玩家在 `/kits list` 中能看到的礼包。`/kits edit` 和 `/kits delete` 的补全不变。
 
