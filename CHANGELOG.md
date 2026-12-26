@@ -36,8 +36,10 @@ this order:
 - 玩家领取礼包时，背包放不下而掉落在脚下的物品，现在只有该玩家能捡起。此前任何玩家都能捡起。放不下的礼包仍会在扣费前拒绝领取；只有在领取过程中背包被占满时才会掉落，例如其他插件往背包里放了物品。
 - When the kit editor closes without saving and an administrator's own items do not fit back in their inventory, the items dropped at their feet can now be picked up only by that administrator. If the administrator dies without `keepInventory`, those items still join the ordinary death drops.
 - 礼包编辑器未保存就关闭时，管理员自己的物品如果放不回背包，掉落在脚下的部分现在只有该管理员能捡起。管理员死亡且没有开启 `keepInventory` 时，这些物品仍并入普通死亡掉落。
-- Hoppers can still collect both kinds of dropped items.
-- 漏斗仍可收走这两种掉落的物品。
+- Mobs no longer pick up these two kinds of dropped items, until the chunk unloads or the server restarts. Hoppers can still collect them.
+- 生物不再捡起这两种掉落的物品，但区块卸载或服务器重启后又可以捡起。漏斗仍可收走它们。
+- An item still on the cursor when the editor closes is not part of this change. The server handles it by its usual rules, as with any other inventory window.
+- 关闭编辑器时仍拿在光标上的物品不在这次改动内，由服务器按原版规则处理，与其他物品界面相同。
 
 ## [4.0.2] - 2026-12-25
 
