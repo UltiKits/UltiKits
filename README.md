@@ -97,6 +97,18 @@ items: "" # Base64 serialized - managed via /kits create or /kits edit
 
 ## Known limitations / 已知限制
 
+Kit items that do not fit in the inventory during a claim, and items the editor returns to an administrator whose
+inventory is full, land at that player's feet. Only that player can pick them up. A hopper can still collect them, and
+they disappear after the usual time for items on the ground. Mobs do not pick them up, but the server does not save this
+part: after the chunk unloads or the server restarts, they can. If an administrator dies without `keepInventory` while
+the editor is open, their items in it join the ordinary death drops, which anyone can pick up. An item still on the cursor when the editor
+closes is handled by the server's usual rules, as with any other inventory window, and is not reserved for the player.
+
+领取礼包时背包放不下的物品，以及管理员背包已满时编辑器退还的物品，会掉落在该玩家脚下，只有该玩家能捡起。漏斗仍可收走它们，
+它们也会像其他地上的物品一样到时间消失。生物不会捡起它们，但服务器不保存这一项：区块卸载或服务器重启后，生物就可以捡起。
+管理员打开编辑器时死亡且没有开启 `keepInventory`，编辑器里属于该管理员的物品会并入普通死亡掉落，任何人都能捡起。
+关闭编辑器时仍拿在光标上的物品由服务器按原版规则处理，与其他物品界面相同，不会设为只有该玩家能捡起。
+
 Reward commands run one tick after a successful claim. Unloading UltiKits before that tick cancels pending
 reward commands; the claim record, payment, and items already delivered are not rolled back.
 

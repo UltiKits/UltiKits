@@ -1,5 +1,6 @@
 package com.ultikits.plugins.kits.service;
 
+import com.ultikits.plugins.kits.DropRecordingWorld;
 import com.ultikits.plugins.kits.i18n.CatalogueText;
 import com.ultikits.plugins.kits.MockBukkitSupport;
 import com.ultikits.plugins.kits.config.KitsConfig;
@@ -2554,14 +2555,14 @@ class KitServiceImplTest {
         /**
          * The second line of defence: whatever {@code addItem} still hands back - an inventory another
          * plugin filled between the check and the delivery - is dropped at the player's location,
-         * each leftover once, and the player is told. The inventory is a mock here only because
-         * MockBukkit's {@code addItem} does not report leftovers; the world is the real mock world,
-         * so the dropped items are read from it.
+         * each leftover once and reserved for that player before it enters the world, and the player is
+         * told. The inventory is a mock here only because MockBukkit's {@code addItem} does not report
+         * leftovers; the world records what was dropped.
          */
         @Test
-        @DisplayName("anything addItem cannot place is dropped at the player's feet once, and the player is told")
-        void leftoversAreDroppedNotDestroyed() throws Exception {
-            org.bukkit.World world = player.getWorld();
+        @DisplayName("anything addItem cannot place is dropped once at the player's feet for that player only, and the player is told")
+        void leftoversAreDroppedForTheClaimant() throws Exception {
+            DropRecordingWorld world = DropRecordingWorld.create();
             org.bukkit.Location feet = new org.bukkit.Location(world, 10, 64, 10);
             Player mocked = createMockPlayer();
             when(mocked.getWorld()).thenReturn(world);
@@ -2577,11 +2578,8 @@ class KitServiceImplTest {
             KitService.ClaimResult result = spyService.claimKit(mocked, "bigstone");
 
             assertThat(result).isEqualTo(KitService.ClaimResult.SUCCESS);
-            List<org.bukkit.entity.Item> dropped =
-                    new ArrayList<>(world.getEntitiesByClass(org.bukkit.entity.Item.class));
-            assertThat(dropped).hasSize(1);
-            assertThat(dropped.get(0).getItemStack().getType()).isEqualTo(Material.COBBLESTONE);
-            assertThat(dropped.get(0).getItemStack().getAmount()).isEqualTo(64);
+            assertThat(world.drops()).containsExactly(
+                    new DropRecordingWorld.Drop(leftover, feet, mocked.getUniqueId(), false));
             ArgumentCaptor<Component> told = ArgumentCaptor.forClass(Component.class);
             verify(mocked, atLeastOnce()).sendMessage(told.capture());
             assertThat(told.getAllValues())

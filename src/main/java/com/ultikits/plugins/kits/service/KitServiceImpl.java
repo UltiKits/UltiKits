@@ -980,11 +980,12 @@ public class KitServiceImpl implements KitService {
 
     /**
      * Adds each item to the player's inventory and drops whatever {@code addItem} hands back at the
-     * player's location - each leftover exactly once - telling the player when anything was dropped.
+     * player's location - each leftover exactly once, and only that player can pick it up - telling the
+     * player when anything was dropped.
      * The module-wide precedent for items owed to a player: UltiMail's {@code ItemReturns#giveOrDrop}
      * and UltiTrade's {@code TradeService#giveOrDrop} (UltiKits/UltiKits#24).
      * <p>
-     * 逐个发放物品；放不下的部分掉落在玩家脚下（每份只掉落一次），并提示玩家。
+     * 逐个发放物品；放不下的部分掉落在玩家脚下（每份只掉落一次，只有该玩家能捡起），并提示玩家。
      */
     private void giveOrDrop(Player player, ItemStack[] items) {
         boolean dropped = false;
@@ -998,7 +999,7 @@ public class KitServiceImpl implements KitService {
                 continue;
             }
             for (ItemStack leftover : leftovers.values()) {
-                player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+                OwnedDrops.drop(player, leftover);
                 dropped = true;
             }
         }

@@ -1,5 +1,6 @@
 package com.ultikits.plugins.kits.gui;
 
+import com.ultikits.plugins.kits.DropRecordingWorld;
 import com.ultikits.plugins.kits.UltiKits;
 import com.ultikits.plugins.kits.model.KitDefinition;
 import com.ultikits.plugins.kits.service.KitService;
@@ -11,6 +12,7 @@ import com.ultikits.ultitools.text.Messages;
 import com.ultikits.ultitools.ui.GridSession;
 import com.ultikits.ultitools.ui.UiService;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
@@ -273,18 +275,16 @@ class KitEditorGestureTest {
         for (int slot = 0; slot < edit.player().getInventory().getSize(); slot++) {
             edit.player().getInventory().setItem(slot, new ItemStack(Material.STONE, 64));
         }
+        DropRecordingWorld world = DropRecordingWorld.create();
+        edit.player().setLocation(new Location(world, 10, 64, 10));
 
         edit.player().closeInventory();
         edit.time().advanceTicks(5);
         assertThat(edit.session().isOpen()).isFalse();
         assertThat(amount(edit.player(), Material.GOLDEN_APPLE)).isZero();
         assertThat(amount(edit.player(), Material.EMERALD)).isZero();
-        var drops = edit.player().getWorld().getEntitiesByClass(Item.class);
-        try {
-            assertThat(drops).extracting(Item::getItemStack).containsExactly(contribution);
-        } finally {
-            drops.forEach(Item::remove);
-        }
+        assertThat(world.drops()).containsExactly(new DropRecordingWorld.Drop(
+                contribution, edit.player().getLocation(), edit.player().getUniqueId(), false));
     }
 
     private Edit open(ServerMock server) {
