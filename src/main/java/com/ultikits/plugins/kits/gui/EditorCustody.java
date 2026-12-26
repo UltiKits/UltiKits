@@ -1,5 +1,6 @@
 package com.ultikits.plugins.kits.gui;
 
+import com.ultikits.plugins.kits.service.OwnedDrops;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
@@ -80,7 +81,7 @@ final class EditorCustody {
             deathDrops.addAll(contributions);
         } else {
             contributions.forEach(item -> player.getInventory().addItem(item).values()
-                    .forEach(leftover -> player.getWorld().dropItemNaturally(player.getLocation(), leftover)));
+                    .forEach(leftover -> OwnedDrops.drop(player, leftover)));
         }
     }
 

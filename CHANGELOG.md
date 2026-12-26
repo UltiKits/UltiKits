@@ -5,6 +5,40 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 本文件记录本项目的所有重要更改，格式基于 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)。
 
+## [4.0.3] - 2026-12-26
+
+Requires UltiTools-API 7.8.0 or later.
+
+When updating from an older version, first read each of these changelog sections that is newer than your version, in
+this order:
+
+1. [2.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#200---2026-10-21)
+2. [2.1.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#210---2026-11-09)
+3. [3.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#300---2026-12-07)
+4. [4.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#400---2026-12-24)
+5. [4.0.1](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#401---2026-12-25)
+6. [4.0.2](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#402---2026-12-25)
+
+需要 UltiTools-API 7.8.0 或更高版本。
+
+从更早的版本升级时，请先按下面的顺序，阅读更新日志里比你当前版本新的每一节：
+
+1. [2.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#200---2026-10-21)
+2. [2.1.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#210---2026-11-09)
+3. [3.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#300---2026-12-07)
+4. [4.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#400---2026-12-24)
+5. [4.0.1](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#401---2026-12-25)
+6. [4.0.2](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#402---2026-12-25)
+
+### Changed
+
+- When a player claims a kit and part of it does not fit in the inventory, the items dropped at their feet can now be picked up only by that player. Before, any player could pick them up. A kit that does not fit is still refused before anything is charged; items are dropped only when the inventory fills up during the claim, for example because another plugin adds items to it.
+- 玩家领取礼包时，背包放不下而掉落在脚下的物品，现在只有该玩家能捡起。此前任何玩家都能捡起。放不下的礼包仍会在扣费前拒绝领取；只有在领取过程中背包被占满时才会掉落，例如其他插件往背包里放了物品。
+- When the kit editor closes without saving and an administrator's own items do not fit back in their inventory, the items dropped at their feet can now be picked up only by that administrator. If the administrator dies without `keepInventory`, those items still join the ordinary death drops.
+- 礼包编辑器未保存就关闭时，管理员自己的物品如果放不回背包，掉落在脚下的部分现在只有该管理员能捡起。管理员死亡且没有开启 `keepInventory` 时，这些物品仍并入普通死亡掉落。
+- Hoppers can still collect both kinds of dropped items.
+- 漏斗仍可收走这两种掉落的物品。
+
 ## [4.0.2] - 2026-12-25
 
 Requires UltiTools-API 7.8.0 or later.
