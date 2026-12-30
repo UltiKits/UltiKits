@@ -2604,6 +2604,31 @@ class KitServiceImplTest {
         }
 
         @Test
+        @DisplayName("claimSnapshot reads the player's claims once for every kit")
+        void claimSnapshotQueriesOnceForEveryKit() {
+            KitDefinition first = createTestKit("first");
+            first.setReBuyable(true);
+            first.setCooldown(60);
+            KitDefinition second = createTestKit("second");
+            second.setReBuyable(false);
+
+            KitClaimData claim = KitClaimData.builder()
+                    .uuid(UUID.randomUUID().toString())
+                    .playerUuid(player.getUniqueId().toString())
+                    .kitName("Second")
+                    .lastClaim(clock.millis())
+                    .claimCount(1)
+                    .build();
+            when(mockQuery.list()).thenReturn(Collections.singletonList(claim));
+
+            var snapshot = service.claimSnapshot(player.getUniqueId());
+
+            assertThat(service.remainingCooldown(first, snapshot.get("first"))).isZero();
+            assertThat(service.remainingCooldown(second, snapshot.get("second"))).isEqualTo(-1);
+            verify(mockClaimOperator, times(1)).query();
+        }
+
+        @Test
         @DisplayName("getRemainingCooldown returns 0 when never claimed (rebuyable)")
         void neverClaimedRebuyable() {
             KitDefinition kit = createTestKit("fresh");

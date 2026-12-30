@@ -1021,12 +1021,28 @@ public class KitServiceImpl implements KitService {
 
     @Override
     public long getRemainingCooldown(Player player, KitDefinition kit) {
+        return remainingCooldown(kit, getClaimData(player.getUniqueId(), kit.getName()));
+    }
+
+    @Override
+    public Map<String, KitClaimData> claimSnapshot(UUID playerUuid) {
+        List<KitClaimData> claims = claimOperator.query()
+                .where("player_uuid").eq(playerUuid.toString())
+                .list();
+        Map<String, KitClaimData> byKit = new HashMap<>();
+        for (KitClaimData claim : claims) {
+            if (claim.getKitName() != null) {
+                byKit.putIfAbsent(claim.getKitName().toLowerCase(Locale.ROOT), claim);
+            }
+        }
+        return byKit;
+    }
+
+    @Override
+    public long remainingCooldown(KitDefinition kit, @Nullable KitClaimData claim) {
         if (kit.isOneTime()) {
-            KitClaimData claim = getClaimData(player.getUniqueId(), kit.getName());
             return claim != null ? -1 : 0;
         }
-
-        KitClaimData claim = getClaimData(player.getUniqueId(), kit.getName());
         if (claim == null) {
             return 0;
         }

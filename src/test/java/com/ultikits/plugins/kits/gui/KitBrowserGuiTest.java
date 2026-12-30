@@ -50,11 +50,13 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
@@ -167,7 +169,7 @@ class KitBrowserGuiTest {
             economy(affordable);
         }
         when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
-        when(kits.getRemainingCooldown(player, kit)).thenReturn(cooldown);
+        when(kits.remainingCooldown(eq(kit), any())).thenReturn(cooldown);
         when(kits.formatCooldown(cooldown, player)).thenReturn(Component.text("1s"));
         var icon = open(0).current().item(GridSlot.ofIndex(0)).orElseThrow().icon();
         var lore = icon.lore().stream().map(this::plain).toList();
@@ -203,7 +205,7 @@ class KitBrowserGuiTest {
         displayed.setReBuyable(true);
         displayed.setCooldown(60);
         when(kits.getAvailableKits(player)).thenReturn(List.of(displayed));
-        when(kits.getRemainingCooldown(player, displayed)).thenReturn(10000L);
+        when(kits.remainingCooldown(eq(displayed), any())).thenReturn(10000L);
         when(kits.formatCooldown(10000L, player)).thenReturn(Component.text("10s"));
         open(0);
 
@@ -342,7 +344,7 @@ class KitBrowserGuiTest {
         if (setting.equals("after-click")) {
             config.setEnabled(false);
         }
-        time.advanceTicks(5);
+        advancePastAsyncOpen();
         if (setting.equals("on")) {
             assertThat(session.isOpen()).isFalse();
             assertThat(player.getOpenInventory().getItem(45).getType()).isEqualTo(Material.ARROW);
@@ -365,7 +367,8 @@ class KitBrowserGuiTest {
         assertThat(session.isOpen()).isTrue();
         assertThat(player.nextComponentMessage()).isNull();
         verify(kits).getAvailableKits(player);
-        verify(kits).getRemainingCooldown(player, kit);
+        verify(kits).remainingCooldown(eq(kit), any());
+        verify(kits, never()).getRemainingCooldown(player, kit);
         verify(kits, never()).claimKit(any(), any());
     }
 
@@ -428,11 +431,44 @@ class KitBrowserGuiTest {
         verify(kits).claimKit(player, kit.getName());
     }
 
+    /**
+     * MockBukkit runs async tasks on a pool and {@code performTicks} does not wait for them.
+     * {@code waitAsyncTasksFinished} keeps ticking while any task is still scheduled, and this
+     * server always has one, so the list is given a few ticks and a short pause instead.
+     */
+    private void advancePastAsyncOpen() {
+        for (int i = 0; i < 8; i++) {
+            time.advanceTicks(1);
+            try {
+                Thread.sleep(25);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(interrupted);
+            }
+        }
+    }
+
     private GridSession open(int page) {
-        var session = new KitBrowserGui(ui, scheduler, messages, player, kits, config, clock, page).open();
+        var session = new KitBrowserGui(ui, scheduler, messages, player, kits, config, clock, page, Map.of()).open();
         time.advanceTicks(1);
         assertThat(session.isOpen()).isTrue();
         return session;
+    }
+
+    @Test
+    void openingTheListReadsClaimsOnceAndDoesNotQueryEachKit() {
+        var first = kit("first");
+        var second = kit("second");
+        when(kits.getAvailableKits(player)).thenReturn(List.of(first, second));
+        when(kits.claimSnapshot(player.getUniqueId())).thenReturn(Map.of());
+
+        KitBrowserGui.openFor(ui, scheduler, messages, player, kits, config, clock, 0);
+        advancePastAsyncOpen();
+
+        verify(kits).claimSnapshot(player.getUniqueId());
+        verify(kits, never()).getRemainingCooldown(any(), any());
+        assertThat(player.getOpenInventory().getItem(0).getType()).isEqualTo(Material.CHEST);
+        assertThat(player.getOpenInventory().getItem(1).getType()).isEqualTo(Material.CHEST);
     }
 
     private InventoryClickEvent click(int slot, ClickType type, InventoryAction action) {

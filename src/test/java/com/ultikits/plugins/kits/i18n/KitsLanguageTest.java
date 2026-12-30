@@ -124,7 +124,8 @@ class KitsLanguageTest {
         replies.assertMessage(player, messages.key("kits.list.entry"), Arg.string("kit", "starter"),
                 Arg.text("display", Text.of(messages.key("kits.starter.title"))));
         assertThat(plain(messages.render(messages.key("kits.starter.title"), player))).isEqualTo(title);
-        var session = new KitBrowserGui(ui, scheduler, messages, player, kits, config, clock, 0).open();
+        var session = new KitBrowserGui(ui, scheduler, messages, player, kits, config, clock, 0,
+                kits.claimSnapshot(player.getUniqueId())).open();
         new TestTime(server).advanceTicks(1);
         assertThat(player.getOpenInventory().getItem(0).getType()).isEqualTo(Material.GRASS_BLOCK);
         var icon = session.current().item(GridSlot.ofIndex(0)).orElseThrow().icon();

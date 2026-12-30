@@ -1,6 +1,7 @@
 package com.ultikits.plugins.kits.gui;
 
 import com.ultikits.plugins.kits.config.KitsConfig;
+import com.ultikits.plugins.kits.entity.KitClaimData;
 import com.ultikits.plugins.kits.model.KitDefinition;
 import com.ultikits.plugins.kits.model.KitPrice;
 import com.ultikits.plugins.kits.service.KitService;
@@ -28,6 +29,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 
 public class KitBrowserGui extends DeclarativeGui {
     private final UiService ui;
@@ -37,10 +40,12 @@ public class KitBrowserGui extends DeclarativeGui {
     private final KitsConfig config;
     private final Clock clock;
     private final int page;
+    private final Map<String, KitClaimData> claims;
     private Long lastClickTime;
 
     public KitBrowserGui(UiService ui, Scheduler scheduler, Messages messages, Player player,
-                         KitService kitService, KitsConfig config, Clock clock, int page) {
+                         KitService kitService, KitsConfig config, Clock clock, int page,
+                         Map<String, KitClaimData> claims) {
         super(ui, scheduler, player, "kit_browser_" + page, Text.of(messages.key("kits.gui.title")), 6);
         this.ui = ui;
         this.scheduler = scheduler;
@@ -49,6 +54,30 @@ public class KitBrowserGui extends DeclarativeGui {
         this.config = config;
         this.clock = clock;
         this.page = page;
+        this.claims = claims == null ? Map.of() : claims;
+    }
+
+    /**
+     * Reads this player's claims once, off the player thread, then opens the list on the player's
+     * thread. Level and balance are still read while the list is drawn. A claim still checks the
+     * claim row again.
+     */
+    public static void openFor(UiService ui, Scheduler scheduler, Messages messages, Player player,
+                               KitService kitService, KitsConfig config, Clock clock, int page) {
+        UUID playerId = player.getUniqueId();
+        scheduler.async().run(() -> {
+            Map<String, KitClaimData> claims = kitService.claimSnapshot(playerId);
+            scheduler.entity(player).run(() -> {
+                if (!player.isOnline()) {
+                    return;
+                }
+                if (!config.isEnabled()) {
+                    messages.send(player, messages.key("kits.disabled"));
+                    return;
+                }
+                new KitBrowserGui(ui, scheduler, messages, player, kitService, config, clock, page, claims).open();
+            });
+        });
     }
 
     @Override
@@ -95,7 +124,7 @@ public class KitBrowserGui extends DeclarativeGui {
                 return;
             }
             viewer().closeInventory();
-            new KitBrowserGui(ui, scheduler, messages, viewer(), kitService, config, clock, target).open();
+            openFor(ui, scheduler, messages, viewer(), kitService, config, clock, target);
         });
     }
 
@@ -139,7 +168,8 @@ public class KitBrowserGui extends DeclarativeGui {
                 return label("kits.status.insufficient_funds");
             }
         }
-        long remaining = kitService.getRemainingCooldown(viewer(), kit);
+        KitClaimData claim = claims.get(kit.getName().toLowerCase(Locale.ROOT));
+        long remaining = kitService.remainingCooldown(kit, claim);
         if (remaining < 0) {
             return label("kits.status.claimed");
         }

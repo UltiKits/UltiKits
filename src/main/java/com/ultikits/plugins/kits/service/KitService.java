@@ -1,5 +1,6 @@
 package com.ultikits.plugins.kits.service;
 
+import com.ultikits.plugins.kits.entity.KitClaimData;
 import com.ultikits.plugins.kits.model.KitDefinition;
 import com.ultikits.ultitools.config.OperatorFiles;
 import net.kyori.adventure.audience.Audience;
@@ -10,6 +11,8 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Service for managing gift package (kit) system.
@@ -198,6 +201,30 @@ public interface KitService {
     ClaimResult claimKit(Player player, String kitName);
 
     long getRemainingCooldown(Player player, KitDefinition kit);
+
+    /**
+     * This player's claim rows, keyed by lower-case kit name, from one read. The kit list uses
+     * this so a page does not query once per kit. The read uses only the player id, so it can run
+     * off the player thread. Claim-time checks still read the claim again.
+     * <p>
+     * 该玩家的领取记录，按小写礼包名索引，只读取一次。列表用它，避免每一页对每个礼包各查一次。
+     * 这次读取只用玩家 id，因此可以在玩家线程之外执行。领取时的检查仍会再读一次记录。
+     *
+     * @param playerUuid the player / 玩家
+     * @return the claims, never null / 领取记录，不为 null
+     */
+    Map<String, KitClaimData> claimSnapshot(UUID playerUuid);
+
+    /**
+     * The remaining cooldown from a claim already read. Does not query.
+     * <p>
+     * 根据已经读到的领取记录计算剩余冷却，不再查询。
+     *
+     * @param kit the kit / 礼包
+     * @param claim the claim, or null when the player has not claimed this kit / 领取记录；未领取时为 null
+     * @return remaining milliseconds, 0 when the kit can be claimed, -1 when a one-time kit is already claimed
+     */
+    long remainingCooldown(KitDefinition kit, @Nullable KitClaimData claim);
 
     String formatCooldown(long millis);
 

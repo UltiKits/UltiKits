@@ -5,6 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 本文件记录本项目的所有重要更改，格式基于 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)。
 
+## [Unreleased]
+
+### Fixed
+
+- Opening or paging the kit list reads the player's claims once, off the player thread, instead of querying once for each kit on the page. A claim still checks the claim record again.
+- 打开或翻页礼包列表时，只在玩家线程之外读取一次该玩家的领取记录，不再为当页每个礼包各查一次。领取时仍会再检查领取记录。
+
 ## [4.0.3] - 2026-12-26
 
 Requires UltiTools-API 7.8.0 or later.
