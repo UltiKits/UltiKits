@@ -70,7 +70,7 @@ public class KitCommands extends BaseCommandExecutor {
     @CmdTarget(CmdTarget.CmdTargetType.PLAYER)
     public void onOpenGui(@CmdSender Player player) {
         if (!refusedAsDisabled(player)) {
-            new KitBrowserGui(ui, scheduler, messages, player, kitService, config, clock, 0).open();
+            new KitBrowserGui(ui, messages, player, kitService, config, clock, 0).open();
         }
     }
 

@@ -106,7 +106,7 @@ class KitsLanguageTest {
     @ParameterizedTest
     @CsvSource({"en-US,Starter Kit,A kit for new players,Basic gear and tools", "zh-CN,新手礼包,新手专属礼包,包含基础装备和工具"})
     void stockChineseStarterGetsLocalizedWithoutRewritingTheExistingFile(String tag, String title, String description,
-                                                                         String gear, ServerMock server) throws IOException {
+                                                                         String gear, ServerMock server, com.ultikits.ultitools.testkit.ui.TestDialogs dialogs) throws IOException {
         Path starter = Path.of(plugin.getResourceFolderPath(), "kits", "starter.yml");
         byte[] original;
         try (var shippedChineseStarter = UltiKits.class.getResourceAsStream("/kits/zh/starter.yml")) {
@@ -124,12 +124,14 @@ class KitsLanguageTest {
         replies.assertMessage(player, messages.key("kits.list.entry"), Arg.string("kit", "starter"),
                 Arg.text("display", Text.of(messages.key("kits.starter.title"))));
         assertThat(plain(messages.render(messages.key("kits.starter.title"), player))).isEqualTo(title);
-        var session = new KitBrowserGui(ui, scheduler, messages, player, kits, config, clock, 0).open();
-        new TestTime(server).advanceTicks(1);
-        assertThat(player.getOpenInventory().getItem(0).getType()).isEqualTo(Material.GRASS_BLOCK);
-        var icon = session.current().item(GridSlot.ofIndex(0)).orElseThrow().icon();
-        assertThat(plain(messages.render(icon.name(), player))).isEqualTo(title);
-        assertThat(icon.lore()).extracting(line -> plain(messages.render(line, player))).startsWith(description, gear);
+        new KitBrowserGui(ui, messages, player, kits, config, clock, 0).open();
+        var time = new TestTime(server);
+        time.advanceTicks(4);
+        assertThat(kits.getKit("starter").getIcon()).isEqualToIgnoringCase("GRASS_BLOCK");
+        assertThat(dialogs.layout(player).orElseThrow().lines()).contains(title);
+        dialogs.clickKey(player, "kit-starter");
+        time.advanceTicks(4);
+        assertThat(dialogs.layout(player).orElseThrow().lines()).contains(title, description, gear);
         assertThat(Files.readAllBytes(starter)).isEqualTo(original);
     }
 

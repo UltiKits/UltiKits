@@ -39,40 +39,45 @@ public final class KitMessages {
 
     public static void claim(Messages messages, KitService service, Player player, String name, KitDefinition browserKit,
                              KitService.ClaimResult result) {
-        switch (result) {
-            case SUCCESS -> messages.send(player, messages.key("kits.claim.success"), browserKit == null
+        messages.send(player, claimText(messages, service, player, name, browserKit, result));
+    }
+
+    public static Text claimText(Messages messages, KitService service, Player player, String name,
+                                 KitDefinition browserKit, KitService.ClaimResult result) {
+        return switch (result) {
+            case SUCCESS -> Text.of(messages.key("kits.claim.success"), browserKit == null
                     ? Arg.string("kit", name) : Arg.text("kit", name(messages, browserKit, false)));
-            case NOT_FOUND -> messages.send(player, messages.key("kits.kit.not_found"), Arg.string("kit", name));
-            case NO_PERMISSION -> messages.send(player, messages.key("kits.claim.no_permission"));
+            case NOT_FOUND -> Text.of(messages.key("kits.kit.not_found"), Arg.string("kit", name));
+            case NO_PERMISSION -> Text.of(messages.key("kits.claim.no_permission"));
             case INSUFFICIENT_LEVEL -> {
                 KitDefinition kit = service.getKit(name);
-                messages.send(player, messages.key("kits.claim.level_too_low"), Arg.number("level", kit == null ? 0 : kit.getLevelRequired()));
+                yield Text.of(messages.key("kits.claim.level_too_low"), Arg.number("level", kit == null ? 0 : kit.getLevelRequired()));
             }
             case INSUFFICIENT_FUNDS -> {
                 if (browserKit != null) {
-                    messages.send(player, messages.key("kits.claim.insufficient_funds"));
+                    yield Text.of(messages.key("kits.claim.insufficient_funds"));
                 } else {
                     KitDefinition kit = service.getKit(name);
                     String price = kit == null ? "?" : KitPrice.format(kit.getPrice());
-                    messages.send(player, messages.key("kits.claim.insufficient_funds_price"), Arg.string("price", price));
+                    yield Text.of(messages.key("kits.claim.insufficient_funds_price"), Arg.string("price", price));
                 }
             }
-            case ECONOMY_UNAVAILABLE -> messages.send(player, messages.key("kits.claim.economy_unavailable"));
-            case PAYMENT_FAILED -> messages.send(player, messages.key("kits.claim.payment_failed"));
-            case ALREADY_CLAIMED -> messages.send(player, messages.key("kits.claim.already_claimed"));
+            case ECONOMY_UNAVAILABLE -> Text.of(messages.key("kits.claim.economy_unavailable"));
+            case PAYMENT_FAILED -> Text.of(messages.key("kits.claim.payment_failed"));
+            case ALREADY_CLAIMED -> Text.of(messages.key("kits.claim.already_claimed"));
             case ON_COOLDOWN -> {
                 KitDefinition kit = service.getKit(name);
                 long remaining = kit == null ? 0 : service.getRemainingCooldown(player, kit);
                 // The cooldown can expire after the refusal. Keep the reply a duration.
                 var duration = remaining > 0 ? service.formatCooldown(remaining, player)
                         : messages.render(messages.key("kits.cooldown.seconds"), player, Arg.number("count", 0));
-                messages.send(player, messages.key("kits.claim.on_cooldown"), Arg.component("remaining", duration));
+                yield Text.of(messages.key("kits.claim.on_cooldown"), Arg.component("remaining", duration));
             }
-            case INVENTORY_FULL -> messages.send(player, messages.key("kits.claim.inventory_full"));
-            case EMPTY_KIT -> messages.send(player, messages.key("kits.claim.empty_kit"));
-            case NOT_RECORDED -> messages.send(player, messages.key("kits.claim.not_recorded"));
-            case NOT_RECORDED_REFUND_FAILED -> messages.send(player, messages.key("kits.claim.not_recorded_refund_failed"));
-            case SYSTEM_DISABLED -> messages.send(player, messages.key("kits.disabled"));
-        }
+            case INVENTORY_FULL -> Text.of(messages.key("kits.claim.inventory_full"));
+            case EMPTY_KIT -> Text.of(messages.key("kits.claim.empty_kit"));
+            case NOT_RECORDED -> Text.of(messages.key("kits.claim.not_recorded"));
+            case NOT_RECORDED_REFUND_FAILED -> Text.of(messages.key("kits.claim.not_recorded_refund_failed"));
+            case SYSTEM_DISABLED -> Text.of(messages.key("kits.disabled"));
+        };
     }
 }

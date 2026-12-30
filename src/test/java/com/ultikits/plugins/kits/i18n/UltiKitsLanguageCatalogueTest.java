@@ -696,6 +696,13 @@ class UltiKitsLanguageCatalogueTest {
         }
 
         @Test
+        void layoutKeysAreNotTranslations() {
+            SourceFile f = source("void m() { target(t, a, c).key(id); Controls.button(t, a).key(id); "
+                    + "Controls.pages(1, 2, f).key(id); messages.key(dynamic); }");
+            assertThat(f.sites).extracting(s -> s.expression).containsExactly("dynamic");
+        }
+
+        @Test
         @DisplayName("a call split across lines is one literal site")
         void callSplitAcrossLines() {
             SourceFile f = source("void m() { plugin.i18n(\n    \"split.key\"\n); }");

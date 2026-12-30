@@ -1,13 +1,13 @@
 # UltiKits - 礼包模块 / Kit System Module
 
-[![UltiTools-API](https://img.shields.io/badge/UltiTools--API-7.8.0%2B-blue)](https://github.com/UltiKits/UltiTools-Reborn)
+[![UltiTools-API](https://img.shields.io/badge/UltiTools--API-7.15.0%2B-blue)](https://github.com/UltiKits/UltiTools-Reborn)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
 A standalone kit/gift package module for UltiTools-API. Create, manage, and distribute item kits to players with economy integration, cooldowns, permissions, and GUI browsing.
 
 UltiTools-API 的独立礼包模块。支持创建、管理和分发物品礼包，集成经济系统、冷却时间、权限控制和 GUI 浏览。
 
-**Requires UltiTools-API 7.8.0 or later** (`api-version: 780`). / 需要 UltiTools-API 7.8.0 或更高版本（`api-version: 780`）。
+**Requires UltiTools-API 7.15.0 or later** (`api-version: 71500`). / 需要 UltiTools-API 7.15.0 或更高版本（`api-version: 71500`）。
 
 Before upgrading, back up `kits/` and claim data. Do not rely on old servers reading items saved on Paper 26.3; restore the pre-upgrade backup if you roll back. Configured kit titles and lore still accept `&` colour codes. For customized translations, find the old text in [the migration table](docs/migration-6x-to-7x.md), then copy the translated value to `plugins/UltiTools/pluginConfig/UltiTools-Kits/messages/<locale>.yml` using its new key and MiniMessage syntax. Neither the old `lang/` entries nor their `%s` arguments are migrated automatically.
 
@@ -15,7 +15,7 @@ Before upgrading, back up `kits/` and claim data. Do not rely on old servers rea
 
 ## Features / 功能
 
-- **GUI Browser** - Paginated chest GUI for browsing and claiming kits / 分页箱子 GUI 浏览和领取礼包
+- **GUI Browser** - Inspect items and requirements before claiming. Paid kits ask for confirmation. The plain dialog works without the optional pack. / 领取前可查看物品与条件，收费礼包需确认价格。未安装材质包也可使用普通对话框。
 - **GUI Editor** - In-game kit content editor for admins / 游戏内礼包内容编辑器
 - **Economy Integration** - Vault economy support for kit pricing / Vault 经济系统支持
 - **Cooldowns** - Per-kit cooldown timers, one-time kits / 每礼包冷却计时器，一次性礼包
@@ -36,6 +36,10 @@ Before upgrading, back up `kits/` and claim data. Do not rely on old servers rea
 | `/kits create <name>` | Create kit from inventory / 从物品栏创建礼包 | `ultikits.kits.use` + `ultikits.kits.admin` |
 | `/kits delete <name>` | Delete a kit / 删除礼包 | `ultikits.kits.use` + `ultikits.kits.admin` |
 | `/kits reload` | Reload kit configurations / 重新加载配置 | `ultikits.kits.use` + `ultikits.kits.admin` |
+
+If the inventory changes during delivery, check chat after closing the result dialog. Any items that no longer fit drop at your feet for you to pick up.
+
+若发放过程中背包空间发生变化，请关闭结果窗口查看聊天提示。放不下的物品会掉在脚下，只有你能拾取。
 
 If a kit's stored `items` cannot be read, `/kits edit` does not open it and leaves the kit file unchanged. Restore the
 file from a backup, or set `items: ""` to start with an empty kit, then run `/kits reload`.
@@ -200,4 +204,4 @@ shipped resource's comments; it is not an explicit operator action and does not 
 - Query DSL (`operator.query().where("x").eq(y).list()`)
 - `DataOperator<T>` for claim persistence
 - `Messages` with per-recipient translations
-- `UiService` and `DeclarativeGui` for the browser and editable chest
+- `UiPage` and `Layout` for browsing, `DeclarativeGui` for the editable chest
