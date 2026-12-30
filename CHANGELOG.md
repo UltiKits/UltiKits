@@ -5,6 +5,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 本文件记录本项目的所有重要更改，格式基于 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)。
 
+## [Unreleased]
+
+Requires UltiTools-API 7.15.0 or later (previously 7.8.0).
+
+- Open a kit in `/kits` to inspect its stacks, price, cooldown and requirements. Confirm the displayed price before paying. The optional panel and plain dialog share these checks. The editor is unchanged.
+- `kits_per_page` still accepts 7–28. Values above 8 display 8 kits per page.
+
+需要 UltiTools-API 7.15.0 或更高版本。打开礼包可查看物品、价格、冷却和领取条件，收费礼包需确认价格。普通对话框和面板执行相同检查，编辑器不变。`kits_per_page` 仍接受 7–28，大于 8 按 8 显示。
+
 ## [4.0.3] - 2026-12-26
 
 Requires UltiTools-API 7.8.0 or later.

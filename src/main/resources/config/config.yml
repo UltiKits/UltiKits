@@ -2,5 +2,5 @@
 enabled: true
 # GUI click debounce in milliseconds / GUI点击防抖毫秒数
 click_cooldown_ms: 200
-# Number of kits per page in browser GUI / 浏览界面每页显示的礼包数量
+# Kits per page (7–28, values above 8 display 8) / 每页礼包数（7–28，大于 8 按 8 显示）
 kits_per_page: 28

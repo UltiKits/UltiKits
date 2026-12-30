@@ -537,7 +537,11 @@ final class I18nSourceScanner {
         @Override
         public Void visitMethodInvocation(MethodInvocationTree node, Void p) {
             String name = simpleName(node.getMethodSelect());
-            if (name != null && KEY_METHODS.contains(name)
+            // Layout controls also have key(String), identifying a click target, not a message.
+            boolean targetKey = "key".equals(name) && node.getMethodSelect() instanceof MemberSelectTree select
+                    && select.getExpression() instanceof MethodInvocationTree factory
+                    && Set.of("target", "button", "pages").contains(simpleName(factory.getMethodSelect()));
+            if (name != null && KEY_METHODS.contains(name) && !targetKey
                     && (!name.equals("send") || node.getMethodSelect() instanceof IdentifierTree)) {
                 List<? extends ExpressionTree> args = node.getArguments();
                 int index = switch (name) {

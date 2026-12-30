@@ -15,20 +15,15 @@ import com.ultikits.ultitools.testkit.time.TestTime;
 import com.ultikits.ultitools.text.Arg;
 import com.ultikits.ultitools.text.Messages;
 import com.ultikits.ultitools.text.Text;
-import com.ultikits.ultitools.ui.GridSession;
-import com.ultikits.ultitools.ui.GridSlot;
-import com.ultikits.ultitools.ui.UiService;
+import com.ultikits.ultitools.ui.*;
+import com.ultikits.ultitools.testkit.ui.TestDialogs;
+
 import com.ultikits.ultitools.utils.EconomyUtils;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
-import org.bukkit.event.inventory.ClickType;
-import org.bukkit.event.inventory.InventoryAction;
-import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -60,12 +55,17 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @UltiToolsTest(value = UltiKits.class, config = @ConfigOverride(module = UltiKits.class,
         entity = KitsConfig.class, key = "kits_per_page", value = "7"))
 class KitBrowserGuiTest {
+    @Test
+    void opensPanel() {
+        open(0);
+        time.advanceTicks(4);
+        assertThat(dialogs.layout(player)).isPresent();
+    }
     @Autowired
     private KitService kits;
     @Autowired
@@ -82,6 +82,7 @@ class KitBrowserGuiTest {
     private TestTime time;
     private ServerMock server;
     private Economy economy;
+    private TestDialogs dialogs;
 
     @ConfigureTestBeans
     static void controlClaimOutcomesAndWallClock(BeanOverrides beans) {
@@ -90,11 +91,14 @@ class KitBrowserGuiTest {
     }
 
     @BeforeEach
-    void setup(ServerMock server) {
+    void setup(ServerMock server, TestDialogs dialogs) {
+        this.dialogs = dialogs;
         this.server = server;
         time = new TestTime(server);
         player = server.addPlayer();
         player.setLocale(Locale.US);
+        player.setOp(true);
+        config.setKitsPerPage(7);
         var core = (JavaPlugin) server.getPluginManager().getPlugin("UltiTools");
         core.getConfig().set("language", "en");
         core.getConfig().set("fallback-language", "en");
@@ -118,22 +122,12 @@ class KitBrowserGuiTest {
         var catalogue = IntStream.range(0, count).mapToObj(index -> kit("kit" + index)).toList();
         when(kits.getAvailableKits(player)).thenReturn(catalogue);
         var session = open(requestedPage);
-        assertThat(pageLabel(session)).isEqualTo("Page " + page + "/" + pages);
-        assertThat(session.current().item(GridSlot.ofIndex(45)).isPresent()).isEqualTo(page > 1);
-        assertThat(session.current().item(GridSlot.ofIndex(53)).isPresent()).isEqualTo(page < pages);
-        if (page > 1) {
-            assertThat(plain(session.current().item(GridSlot.ofIndex(45)).orElseThrow().icon().name())).isEqualTo("Previous");
-        }
-        if (page < pages) {
-            assertThat(plain(session.current().item(GridSlot.ofIndex(53)).orElseThrow().icon().name())).isEqualTo("Next");
-        }
-        assertThat(session.current().items().entrySet().stream().filter(entry -> entry.getKey().index() < 36)
-                .map(entry -> plain(entry.getValue().icon().name())).toList())
+        assertThat(dialogs.layout(player).orElseThrow().targets().stream()
+                .map(t -> t.key()).filter(k -> k != null && k.startsWith("kit-")))
                 .containsExactlyElementsOf(catalogue.stream().skip((page - 1) * 7L).limit(7)
-                        .map(KitDefinition::getName).toList());
-        for (int slot = 36; slot < 45; slot++) {
-            assertThat(player.getOpenInventory().getItem(slot).getType()).isEqualTo(Material.BLACK_STAINED_GLASS_PANE);
-        }
+                        .map(k -> "kit-" + k.getName()).toList());
+        if (count > 0) assertThat(lines()).contains(page + "/" + pages);
+        else assertThat(lines()).contains("No kits available");
     }
 
     @ParameterizedTest
@@ -143,12 +137,10 @@ class KitBrowserGuiTest {
         kit.setIcon(configured);
         kit.setDescription(List.of("&aFirst detail", "&7Second detail"));
         when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
-        var session = open(0);
-        assertThat(player.getOpenInventory().getItem(0).getType()).isEqualTo(material);
-        var icon = session.current().item(GridSlot.ofIndex(0)).orElseThrow().icon();
-        assertThat(plain(icon.name())).isEqualTo("first");
-        assertThat(icon.lore()).extracting(this::plain)
-                .containsExactly("First detail", "Second detail", "", "Price: Free", "", "Status: Available");
+        open(0);
+        assertThat(KitBrowserGui.material(configured)).isEqualTo(material);
+        click("kit-first");
+        assertThat(lines()).contains("first", "First detail", "Second detail", "Price: Free", "Status: Available");
     }
 
     @ParameterizedTest
@@ -169,9 +161,10 @@ class KitBrowserGuiTest {
         when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
         when(kits.getRemainingCooldown(player, kit)).thenReturn(cooldown);
         when(kits.formatCooldown(cooldown, player)).thenReturn(Component.text("1s"));
-        var icon = open(0).current().item(GridSlot.ofIndex(0)).orElseThrow().icon();
-        var lore = icon.lore().stream().map(this::plain).toList();
-        assertThat(lore).startsWith("Price: " + formattedPrice).endsWith("", "Status: " + status);
+        open(0);
+        click("kit-first");
+        var lore = lines();
+        assertThat(lore).contains("Price: " + formattedPrice, "Status: " + status);
         if (required > 0) {
             assertThat(lore).contains("Level Required: " + required);
         } else {
@@ -190,7 +183,7 @@ class KitBrowserGuiTest {
         current.setLevelRequired(15);
         when(kits.getKit("first")).thenReturn(current);
         when(kits.claimKit(player, "first")).thenReturn(KitService.ClaimResult.INSUFFICIENT_LEVEL);
-        click(0, ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        claim();
         time.advanceTicks(3);
 
         new MessageAssertions(messages).assertMessage(player, messages.key("kits.claim.level_too_low"),
@@ -214,7 +207,7 @@ class KitBrowserGuiTest {
         when(kits.claimKit(player, "first")).thenReturn(KitService.ClaimResult.ON_COOLDOWN);
         when(kits.getRemainingCooldown(player, current)).thenReturn(40000L);
         when(kits.formatCooldown(40000L, player)).thenReturn(Component.text("40s"));
-        click(0, ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        claim();
         time.advanceTicks(3);
 
         new MessageAssertions(messages).assertMessage(player, messages.key("kits.claim.on_cooldown"),
@@ -230,7 +223,7 @@ class KitBrowserGuiTest {
         when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
         when(kits.claimKit(player, kit.getName())).thenReturn(result);
         var session = open(0);
-        click(0, ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        claim();
         time.advanceTicks(3);
         verify(kits).claimKit(player, kit.getName());
         var assertion = new MessageAssertions(messages);
@@ -244,6 +237,8 @@ class KitBrowserGuiTest {
             default -> assertion.assertMessage(player, messages.key("kits.claim." + result.name().toLowerCase(Locale.ROOT)));
         }
         assertThat(player.nextComponentMessage()).isNull();
+        assertThat(dialogs.current(player).orElseThrow().body()).isNotEmpty();
+        answer(Ack.ACK);
         assertThat(session.isOpen()).isEqualTo(result != KitService.ClaimResult.SUCCESS);
     }
 
@@ -256,15 +251,15 @@ class KitBrowserGuiTest {
         displayed.setPrice(original);
         when(kits.getAvailableKits(player)).thenReturn(List.of(displayed));
         var session = open(0);
-        assertThat(session.current().item(GridSlot.ofIndex(0)).orElseThrow().icon().lore())
-                .extracting(this::plain).contains("Price: " + label);
-
+        click("kit-first");
+        assertThat(lines()).contains("Price: " + label);
+        if (original > 0) click("claim-first");
         var current = kit("first");
         current.setPrice(updated);
         when(kits.getKit("first")).thenReturn(current);
         when(kits.getAvailableKits(player)).thenReturn(List.of(current));
         when(kits.claimKit(player, "first")).thenReturn(KitService.ClaimResult.SUCCESS);
-        click(0, ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        if (original > 0) answer(true); else click("claim-first");
         time.advanceTicks(3);
         verify(kits, never()).claimKit(player, "first");
         var assertion = new MessageAssertions(messages);
@@ -273,7 +268,7 @@ class KitBrowserGuiTest {
         assertThat(session.isOpen()).isFalse();
 
         open(0);
-        click(0, ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        claim();
         time.advanceTicks(3);
         verify(kits).claimKit(player, "first");
         assertion.assertMessage(player, messages.key("kits.claim.success"),
@@ -295,7 +290,7 @@ class KitBrowserGuiTest {
         when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
         when(kits.claimKit(player, kit.getName())).thenReturn(KitService.ClaimResult.SUCCESS);
         var session = open(0);
-        click(0, ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        claim();
         time.advanceTicks(3);
         var assertion = new MessageAssertions(messages);
         assertion.assertMessage(player, messages.key("kits.claim.success"), Arg.text("kit", Text.literal(Component.text("first"))));
@@ -303,6 +298,7 @@ class KitBrowserGuiTest {
             assertion.assertMessage(player, messages.key("kits.claim.charged"), Arg.string("price", "100 Coins"));
         }
         assertThat(player.nextComponentMessage()).isNull();
+        answer(Ack.ACK);
         assertThat(session.isOpen()).isFalse();
     }
 
@@ -313,17 +309,17 @@ class KitBrowserGuiTest {
         when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
         when(kits.claimKit(player, kit.getName())).thenReturn(KitService.ClaimResult.SYSTEM_DISABLED);
         open(0);
-        click(0, ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        claim();
         time.advanceTicks(3);
         new MessageAssertions(messages).assertMessage(player, messages.key("kits.disabled"));
         config.setClickCooldownMs(cooldown);
         ((BrowserClock) clock).now = stillBlocked;
-        click(0, ClickType.RIGHT, InventoryAction.PICKUP_HALF);
+        claim();
         time.advanceTicks(3);
         verify(kits, times(1)).claimKit(player, kit.getName());
         assertThat(player.nextComponentMessage()).isNull();
         ((BrowserClock) clock).now = cooldown;
-        click(0, ClickType.RIGHT, InventoryAction.PICKUP_HALF);
+        claim();
         time.advanceTicks(3);
         verify(kits, times(2)).claimKit(player, kit.getName());
         new MessageAssertions(messages).assertMessage(player, messages.key("kits.disabled"));
@@ -331,83 +327,107 @@ class KitBrowserGuiTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"on", "before-click", "after-click"})
-    void pageTurnRechecksTheSwitchWhenItRuns(String setting) {
-        when(kits.getAvailableKits(player)).thenReturn(IntStream.range(0, 15).mapToObj(index -> kit("kit" + index)).toList());
-        var session = open(0);
-        if (setting.equals("before-click")) {
-            config.setEnabled(false);
+    @ValueSource(strings = {"en-US", "zh-CN"})
+    void fullPanelFitsAndReturnsToOriginalPage(String language) {
+        config.setKitsPerPage(28);
+        player.setLocale(Locale.forLanguageTag(language));
+        var all = IntStream.range(0, 16).mapToObj(i -> kit("kit" + i)).toList();
+        for (var k : all) {
+            k.setDisplayName("W".repeat(100));
+            k.setDescription(List.of("极长".repeat(100)));
+            k.setPrice(3000);
+            when(kits.readItems(k)).thenReturn(IntStream.range(0, 9)
+                    .mapToObj(i -> new org.bukkit.inventory.ItemStack(Material.DIAMOND, 64))
+                    .toArray(org.bukkit.inventory.ItemStack[]::new));
         }
-        click(53, ClickType.LEFT, InventoryAction.PICKUP_ALL);
-        if (setting.equals("after-click")) {
-            config.setEnabled(false);
-        }
-        time.advanceTicks(5);
-        if (setting.equals("on")) {
-            assertThat(session.isOpen()).isFalse();
-            assertThat(player.getOpenInventory().getItem(45).getType()).isEqualTo(Material.ARROW);
-        } else {
-            assertThat(session.isOpen()).isTrue();
-            new MessageAssertions(messages).assertMessage(player, messages.key("kits.disabled"));
-        }
+        when(kits.getAvailableKits(player)).thenReturn(all);
+        open(1);
+        assertThat(lines()).contains("2/2");
+        assertThat(dialogs.layout(player).orElseThrow().targets().stream()
+                .filter(t -> t.key() != null && t.key().startsWith("kit-"))).hasSize(8);
+        click("kit-kit8");
+        assertThat(lines()).contains("1/3", "64 × diamond");
+        click(pager());
+        assertThat(lines()).contains("2/3", "64 × diamond");
+        click("back-kit8");
+        assertThat(lines()).contains("2/2");
     }
 
-    @Test
-    void frameworkSuppressesDoubleClickAndBottomTransfersWithoutClaiming() {
-        var kit = kit("first");
-        when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
+    private String pager() {
+        return dialogs.layout(player).orElseThrow().targets().stream()
+                .filter(t -> t.clickable() && t.key() != null && !t.key().startsWith("kit-")
+                        && !t.key().startsWith("back-") && !t.key().startsWith("claim-"))
+                .findFirst().orElseThrow().key();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void pageTurnChecksLiveSwitch(boolean enabled) {
+        var all = IntStream.range(0, 8).mapToObj(i -> kit("kit" + i)).toList();
+        when(kits.getAvailableKits(player)).thenReturn(all);
         var session = open(0);
-        var before = player.getOpenInventory().getItem(0).clone();
-        assertThat(click(0, ClickType.DOUBLE_CLICK, InventoryAction.COLLECT_TO_CURSOR).isCancelled()).isTrue();
-        assertThat(click(54, ClickType.SHIFT_LEFT, InventoryAction.MOVE_TO_OTHER_INVENTORY).isCancelled()).isTrue();
-        time.advanceTicks(3);
-        assertThat(player.getOpenInventory().getItem(0)).isEqualTo(before);
-        assertThat(session.isOpen()).isTrue();
-        assertThat(player.nextComponentMessage()).isNull();
-        verify(kits).getAvailableKits(player);
-        verify(kits).getRemainingCooldown(player, kit);
+        config.setEnabled(enabled);
+        click(pager());
+        if (enabled) {
+            assertThat(lines()).contains("2/2", "kit7");
+        } else {
+            assertThat(session.isOpen()).isFalse();
+            new MessageAssertions(messages).assertMessage(player, messages.key("kits.disabled"));
+        }
         verify(kits, never()).claimKit(any(), any());
     }
 
     @ParameterizedTest
-    @CsvSource({"SWAP_OFFHAND,HOTBAR_SWAP", "MIDDLE,CLONE_STACK", "DROP,DROP_ONE_SLOT"})
-    void frameworkReportsKnownIconGesturesWithoutMovingTheIcon(ClickType type, InventoryAction action) {
+    @ValueSource(strings = {"no", "escape", "dead", "offline", "permission", "disabled", "removed", "timeout", "contents", "world", "kitPermission"})
+    void paidClaimRequiresLiveConsent(String stop) {
         var kit = kit("first");
+        kit.setPrice(10);
         when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
-        when(kits.claimKit(player, kit.getName())).thenReturn(KitService.ClaimResult.SYSTEM_DISABLED);
         open(0);
-        var before = player.getOpenInventory().getItem(0).clone();
-
-        assertThat(click(0, type, action).isCancelled()).isTrue();
-        time.advanceTicks(3);
-
-        assertThat(player.getOpenInventory().getItem(0)).isEqualTo(before);
-        verify(kits).claimKit(player, kit.getName());
-        new MessageAssertions(messages).assertMessage(player, messages.key("kits.disabled"));
+        click("kit-first");
+        click("claim-first");
+        assertThat(dialogs.current(player).orElseThrow().body()).contains("Price: 10.0");
+        switch (stop) {
+            case "no" -> answer(false);
+            case "escape" -> dialogs.close(player);
+            case "dead" -> player.setHealth(0);
+            case "offline" -> player.disconnect();
+            case "timeout" -> time.advanceTicks(12001);
+            case "permission" -> { player.setOp(false); answer(true); }
+            case "disabled" -> { config.setEnabled(false); answer(true); }
+            case "contents" -> { kit.setItems("replacement"); answer(true); }
+            case "world" -> player.teleport(server.addSimpleWorld("other").getSpawnLocation());
+            case "kitPermission" -> {
+                kit.setPermission("test.denied");
+                player.addAttachment(server.getPluginManager().getPlugin("UltiTools"), "test.denied", false);
+                answer(true);
+            }
+            case "removed" -> { when(kits.getKit("first")).thenReturn(null); answer(true); }
+        }
+        time.advanceTicks(4);
+        verify(kits, never()).claimKit(any(), any());
     }
 
     @Test
-    void pageSizeUsesTheDeclaredDefaultThenReReadsLiveConfig() {
-        var defaults = new KitsConfig("config/config.yml");
-        assertThat(defaults.getKitsPerPage()).isEqualTo(28);
-        when(kits.getAvailableKits(player)).thenReturn(IntStream.range(0, 30).mapToObj(index -> kit("kit" + index)).toList());
-        config.setKitsPerPage(defaults.getKitsPerPage());
-        var browser = open(0);
-        assertThat(pageLabel(browser)).isEqualTo("Page 1/2");
-        assertThat(browser.current().item(GridSlot.ofIndex(27))).isPresent();
-        assertThat(browser.current().item(GridSlot.ofIndex(28))).isEmpty();
-        browser.close();
-        config.setKitsPerPage(10);
-
-        try {
-            var reopened = open(1);
-            assertThat(pageLabel(reopened)).isEqualTo("Page 2/3");
-            assertThat(plain(reopened.current().item(GridSlot.ofIndex(0)).orElseThrow().icon().name())).isEqualTo("kit10");
-            assertThat(reopened.current().item(GridSlot.ofIndex(9))).isPresent();
-            assertThat(reopened.current().item(GridSlot.ofIndex(10))).isEmpty();
-        } finally {
-            config.setKitsPerPage(7);
-        }
+    void plainDialogUsesTheSameOfferAndConfirmation() {
+        var kit = kit("first");
+        kit.setPrice(10);
+        when(kits.getKit("first")).thenReturn(kit);
+        when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
+        when(kits.claimKit(player, "first")).thenReturn(KitService.ClaimResult.SUCCESS);
+        var browser = new KitBrowserGui(ui, messages, player, kits, config, clock, 0);
+        UiPage.of(KitBrowserGui.State.list(0)).<Object>view(state -> {
+            var intent = browser.view(state);
+            return intent instanceof Layout<?> layout ? layout.fallback() : intent;
+        }).on(browser::act).show(ui, player);
+        advance();
+        var offer = new KitBrowserGui.Offer("first", 10, "");
+        answer(new KitBrowserGui.Details(0, offer, 0));
+        assertThat(dialogs.current(player).orElseThrow().body()).contains("Price: 10.0");
+        answer(new KitBrowserGui.Claim(offer));
+        verify(kits, never()).claimKit(any(), any());
+        answer(true);
+        verify(kits).claimKit(player, "first");
     }
 
     @Test
@@ -420,7 +440,7 @@ class KitBrowserGuiTest {
             return KitService.ClaimResult.SUCCESS;
         });
         var browser = open(0);
-        click(0, ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        claim();
         time.advanceTicks(4);
 
         assertThat(browser.isOpen()).isFalse();
@@ -428,25 +448,42 @@ class KitBrowserGuiTest {
         verify(kits).claimKit(player, kit.getName());
     }
 
-    private GridSession open(int page) {
-        var session = new KitBrowserGui(ui, scheduler, messages, player, kits, config, clock, page).open();
-        time.advanceTicks(1);
+    private UiSession<Ack> open(int page) {
+        for (var k : kits.getAvailableKits(player)) when(kits.getKit(k.getName())).thenReturn(k);
+        var session = new KitBrowserGui(ui, messages, player, kits, config, clock, page).open();
+        advance();
         assertThat(session.isOpen()).isTrue();
         return session;
     }
 
-    private InventoryClickEvent click(int slot, ClickType type, InventoryAction action) {
-        var event = new InventoryClickEvent(player.getOpenInventory(), InventoryType.SlotType.CONTAINER, slot, type, action);
-        server.getPluginManager().callEvent(event);
-        return event;
+    private void advance() {
+        time.advanceTicks(4);
+        time.advance(Duration.ofSeconds(1));
     }
 
-    private String pageLabel(GridSession session) {
-        return plain(session.current().item(GridSlot.ofIndex(49)).orElseThrow().icon().name());
+    private void click(String key) {
+        dialogs.clickKey(player, key);
+        advance();
     }
 
-    private String plain(Text text) {
-        return PlainTextComponentSerializer.plainText().serialize(messages.render(text, player));
+    private void answer(Object value) {
+        dialogs.click(player, value);
+        advance();
+    }
+
+    private void claim() {
+        if (dialogs.layout(player).isEmpty()) answer(Ack.ACK);
+        if (dialogs.layout(player).orElseThrow().targets().stream().anyMatch(t -> "kit-first".equals(t.key()))) {
+            click("kit-first");
+        }
+        click("claim-first");
+        if (dialogs.layout(player).isEmpty() && dialogs.current(player).map(d -> d.title().equals("Confirm purchase")).orElse(false)) {
+            answer(true);
+        }
+    }
+
+    private List<String> lines() {
+        return dialogs.layout(player).orElseThrow().lines();
     }
 
     private static KitDefinition kit(String name) {

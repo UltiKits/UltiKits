@@ -49,7 +49,7 @@ class FrameworkStartupRefusalTest {
             bukkit.verify(Bukkit::getScheduler, never());
             assertThat(records).singleElement().satisfies(record -> {
                 assertThat(record.getThrown()).isNull();
-                assertThat(record.getMessage()).contains("ULTI-6020", "requires api-version 780", "level is 774");
+                assertThat(record.getMessage()).contains("ULTI-6020", "requires api-version 71500", "level is 774");
             });
         }
     }

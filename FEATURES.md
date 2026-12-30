@@ -82,13 +82,7 @@ name (defeated by the `^[[:space:]]*@` line-start anchor). None of the three tra
 this single-root, worktree-free module, but the robust `find` form is used regardless — the same
 command must work unmodified across all 18 repositories.
 
-**GUI page classes** are found structurally, not by grepping for an annotation — neither
-`KitBrowserGui` nor `KitEditorGui` carries a page-marking annotation; both extend the
-framework's `DeclarativeGui` under the module's own `gui` package:
-
-```bash
-rg -l 'extends DeclarativeGui' src/main/java/com/ultikits/plugins/kits/gui | wc -l
-```
+The two GUI entry points are `KitBrowserGui` (a `UiPage` flow) and `KitEditorGui` (a `DeclarativeGui` inventory).
 
 **Positive control:** the line-start form returns `@CmdExecutor` = 1, `@CmdMapping` = 7,
 `@EventListener` = 1, `@EventHandler` = 5, `@Scheduled` = 0, `@ConditionalOnConfig` = 0,
@@ -116,8 +110,8 @@ which prints the same help list as `/kits help`.
 
 | ID | Feature | Kind | How to reach | Permission | Target | Tier | Manual | Source |
 |---|---|---|---|---|---|---|---|---|
-| ultikits.startup.allow | Requires Paper 26.3, Java 25 and UltiTools-API 7.8.0 or later. The module declares `api-version: 780`, loads on a supported framework, and registers `/kits` and `/kit`. | gate | Module startup | n/a | n/a | admin | brief | UltiKits#registerSelf, StartupCompatibility#check; plugin.yml:api-version |
-| ultikits.startup.refuse | A framework below the declared API level 780 refuses this build before module command/listener/task registration, regardless of Minecraft version. Its framework warning names `UltiTools-Kits` and reports the incompatible API level; the module is absent from `/ul list`, while the UltiTools core remains enabled. Upgrade the framework first. The earlier compatibility check is retained only for direct lifecycle callers. | gate | Module startup | n/a | n/a | admin | brief | UltiKits#registerSelf; plugin.yml:api-version |
+| ultikits.startup.allow | Requires Paper 26.3, Java 25 and UltiTools-API 7.15.0 or later. The module declares `api-version: 71500`, loads on a supported framework, and registers `/kits` and `/kit`. | gate | Module startup | n/a | n/a | admin | brief | UltiKits#registerSelf, StartupCompatibility#check; plugin.yml:api-version |
+| ultikits.startup.refuse | A framework below the declared API level 71500 refuses this build before module command/listener/task registration, regardless of Minecraft version. Its framework warning names `UltiTools-Kits` and reports the incompatible API level; the module is absent from `/ul list`, while the UltiTools core remains enabled. Upgrade the framework first. The earlier compatibility check is retained only for direct lifecycle callers. | gate | Module startup | n/a | n/a | admin | brief | UltiKits#registerSelf; plugin.yml:api-version |
 
 ## Kit Commands
 
@@ -154,16 +148,16 @@ The browser ignores repeat clicks until `click_cooldown_ms` has elapsed since th
 
 ## GUI
 
-Both chest pages use UltiTools `UiService` and `DeclarativeGui`. The browser displays catalog items without moving them; the editor binds a storage container for real item transfers and settles unsaved changes on close. The gesture table below identifies exactly which inputs have changed.
+The browser uses component pages and plain dialogs. The editor keeps its real inventory and settles unsaved changes on close.
 
 If the kit browser stays open across `/kits reload` and the price stays the same, a level refusal shows the current level requirement and a cooldown refusal shows the time remaining under the new cooldown.
 
 | ID | Feature | Kind | How to reach | Permission | Target | Tier | Manual | Source |
 |---|---|---|---|---|---|---|---|---|
-| ultikits.gui.kit-browser | Paginated chest GUI listing every kit available to the viewer, showing up to `config/config.yml: kits_per_page` kits per page (default 28) and a `Page x/y` indicator whose page count is derived from that same value; the page size is read from the configuration on every open, so a reloaded value applies to the next open without a restart, each showing display name, description lore, price-or-free, level requirement (if any), and a live status line (available / on cooldown with remaining time / already claimed / insufficient level / insufficient funds / `No economy on this server` for a paid kit when the server has no economy provider — before UltiKits/UltiKits#32 that case showed insufficient funds; clicking such a kit answers `This kit has a price, but the server has no economy plugin to pay it with` and leaves the browser open); if the price has changed since the icon was rendered, clicking it closes the window and asks the player to reopen `/kits` without charging or delivering anything. Otherwise, clicking a kit attempts to claim it on the next UI tick if the browser is still open (no confirmation step) via the same logic as `ultikits.kits.claim`; on success for a paid kit it additionally says the price was deducted, which is now emitted only when the withdrawal actually succeeded, and a refused withdrawal instead says `Payment failed - the kit was not claimed` and leaves the browser open. Click debounce (`KitBrowserGui#claim` compares the elapsed time against `config/config.yml: click_cooldown_ms`, default 200ms) guards against rapid double-clicks producing a double-claim; the window is read at click time, so a reloaded value applies to the next click. A page index that has stopped existing is clamped to the last real page when the page is rendered, so raising `kits_per_page` under an already-open browser, or shrinking the catalogue with `/kits reload`, shows the last page rather than an empty inventory titled with an impossible page number. A browser left open across a flip of `config/config.yml: enabled` still refuses everything it can do: a kit click is answered `The kit system is currently disabled on this server` because the claim gateway returns `SYSTEM_DISABLED`, and the page arrows answer with the same line and leave the current page on screen instead of rendering a new one | gui | `ultikits.kits.open` | n/a | n/a | player | detailed | KitBrowserGui#build, KitBrowserGui#kitItem, KitBrowserGui#claim |
+| ultikits.gui.kit-browser | Browse eligible kits in a two-column panel or plain dialog. Inspect stacks, price, requirements, description and cooldown. Back restores the list page, clamped after reload. Claim checks live eligibility and refuses changed prices or items. Paid kits require explicit confirmation. A notice shows the outcome and any debit. Cancel, death, disconnect and world changes never authorize a claim. | gui | `ultikits.kits.open` | n/a | n/a | player | detailed | KitBrowserGui#list, KitBrowserGui#detail, KitBrowserGui#act, KitBrowserGui#claim |
 | ultikits.gui.kit-editor | Chest GUI for editing a kit's item contents directly by moving real items into/out of a 45-slot grid (slots 0-44), pre-filled with all of the kit's existing items on open; a kit whose items cannot be read or that stores more than 45 item stacks does not open (see `ultikits.kits.edit`). Ordinary item transfers are handled by the framework as listed below. The bottom row (45–53) is reserved for controls. An item put into the grid leaves the player's inventory; An item taken out stays with the player only after a successful save; cancel or stale-save refusal reclaims it and returns the player's deposits. A Save button (slot 45) collects whatever is currently in those 45 slots and writes them as the kit's `items` — only that key: every other line of the kit file stays byte for byte (see `ultikits.storage.save-writes-items-only`), and a kit file changed since this editor was opened is not written (see `ultikits.storage.save-refused-after-disk-edit`); when the file write fails the button answers `Error saving kit`, and when the items cannot be written safely it answers `Kit <name> was not saved: its items could not be written safely. The file and the kit are unchanged; the server log names the reason.`, and in every such case the loaded kit keeps its items, so claims hand out what the file holds — unless more than one file in the kits folder defines the kit, in which case nothing is written and the button answers the `Kit <name> was not changed: …` line naming the files, or unless `config/config.yml: enabled` is `false`, in which case the write is refused at the save gateway (`KitServiceImpl#saveKitItems`) and the button answers `The kit system is currently disabled on this server`, which matters because this editor outlives the `/kits edit` command that opened it; a Cancel button (slot 53) discards changes by closing the inventory. When the editor closes without a successful save — Cancel, Esc, or a refused or failed Save — every item the grid holds beyond the copies it opened with goes back to the player's inventory, or to their feet when it is full, where only that player can pick it up (`EditorCustody#cancel`, `OwnedDrops#drop`; a hopper can still collect it) — on death without `keepInventory` it joins the ordinary death drops, which anyone can pick up; before, those items were thrown away with the inventory | gui | `ultikits.kits.edit` | n/a | n/a | admin | detailed | KitEditorGui, KitEditorGui, KitEditorGui, KitEditorGui, KitEditorGui#handleSave |
 
-### Editor Gestures: API 6.4.0 → 7.8.0 / 编辑器手势变化
+### Editor Gestures: API 6.4.0 → 7.15.0 / 编辑器手势变化
 
 | Gesture / 手势 | Editable slots 0–44 / 编辑格 | Controls 45–53 / 控制行 | Player inventory / 下方背包 | Outside / 窗外 |
 | --- | --- | --- | --- | --- |
@@ -218,35 +212,10 @@ player as a typo rather than as a deliberate setting; and `@ConditionalOnConfig`
 at component scan, so a flip either way would need a full server restart, while a read at command
 time follows `/ul reload UltiTools-Kits`.
 
-**`/kits` is not the only way a browser appears, and the browser outlives the command that opened
-it.** Its own page arrows open a further browser, and a click in an already-open one can still try
-to claim. Those two are handled by two different mechanisms on purpose, because they are two
-different surfaces:
-
-- **Claiming** is refused at `KitServiceImpl#claimKit`, which returns a `SYSTEM_DISABLED` outcome
-  that each caller renders. That method is the module's only gateway to a kit — `deliverKit` is
-  private with `claimKit` as its single caller, and the item, command and claim-row effects are
-  reachable only from there — so one guard there covers every caller, **including callers that do
-  not exist yet**. The alternative, repeating the check at each caller, is only as good as whoever
-  remembers the next one: this module's own enumeration came up short twice while this key was
-  being wired. Issue `UltiKits/UltiKits#13` named this chokepoint as the minimum in its own
-  suggested fix.
-- **Turning a page** never reaches the service, so it is refused by `KitBrowserGui`'s single
-  page-turn method, which both arrows route through. A refused turn leaves the current page on
-  screen and renders no new one.
-
-An open inventory is deliberately NOT force-closed in either case: closing a window out from under
-a player to enforce a setting is a larger and more surprising action than declining what they did.
-Inside the click handler the debounce runs before the claim, which has two consequences and both
-are real. It stops a disabled module answering every click and becoming a message-spam surface —
-the reverse ordering would do exactly that. It also means the *refusal* is rate-limited by
-`click_cooldown_ms`, a key whose stated purpose is claim debouncing: at its legal maximum of 5000 a
-player clicking four seconds apart gets one message and then silence, which reads as a broken GUI
-rather than a disabled system. The trade is accepted because the alternative is worse, not because
-the second half does not exist.
+Every browser action checks the live master switch and command permission. A disabled system closes the dialog with a refusal. The service also guards every claim, including command claims.
 
 | ID | Feature | Kind | How to reach | Permission | Target | Tier | Manual | Source |
 |---|---|---|---|---|---|---|---|---|
-| ultikits.config.config.click_cooldown_ms | The kit browser GUI's click-debounce window, in milliseconds: a click on a kit icon less than this long after the previous one is dropped without a message and without a claim attempt. Read at click time (`KitBrowserGui#claim`), so `/ul reload UltiTools-Kits` applies a change to the next click without reopening the browser or restarting. `@Range(min = 50, max = 5000)` | config | `config/config.yml: click_cooldown_ms (default: 200)` | n/a | n/a | admin | brief | KitsConfig#clickCooldownMs, KitBrowserGui#claim |
+| ultikits.config.config.click_cooldown_ms | The kit browser GUI's click-debounce window, in milliseconds: a claim attempt less than this long after the previous one is dropped without a message and without a claim attempt. Read at click time (`KitBrowserGui#claim`), so `/ul reload UltiTools-Kits` applies a change to the next click without reopening the browser or restarting. `@Range(min = 50, max = 5000)` | config | `config/config.yml: click_cooldown_ms (default: 200)` | n/a | n/a | admin | brief | KitsConfig#clickCooldownMs, KitBrowserGui#claim |
 | ultikits.config.config.enabled | Master switch for the kit system. While `false`, every `/kits` (`/kit`) sub-command replies `The kit system is currently disabled on this server` (red) and does nothing else for the seven mapped commands and framework-generated `help`. An unknown subcommand gets the framework's `Unknown command, please enter /kits help for help` first and then the same disabled reply, in place of the help list. | config | `config/config.yml: enabled (default: true)` | n/a | n/a | admin | brief | KitsConfig#enabled, KitServiceImpl#claimKit, KitCommands#refusedAsDisabled |
-| ultikits.config.config.kits_per_page | The kit browser GUI's page size: how many kit icons one page shows, which also determines the start index of every later page and the `y` in the browser's `Page x/y` indicator. Read once per open (`KitBrowserGui#build`), so `/ul reload UltiTools-Kits` applies a change to the next open without a restart. `@Range(min = 7, max = 28)`, so the configured size can never exceed the 36 slots the browser reserves for kit icons | config | `config/config.yml: kits_per_page (default: 28)` | n/a | n/a | admin | brief | KitsConfig#kitsPerPage, KitBrowserGui#onOpen |
+| ultikits.config.config.kits_per_page | Read on each list render. Values 7–28 are valid. Values above 8 display 8 kits per page (大于 8 按 8 显示). | config | `config/config.yml: kits_per_page (default: 28)` | n/a | n/a | admin | brief | KitsConfig#kitsPerPage, KitBrowserGui#list |
