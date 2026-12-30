@@ -16,6 +16,8 @@ import com.ultikits.ultitools.text.Arg;
 import com.ultikits.ultitools.text.Messages;
 import com.ultikits.ultitools.text.Text;
 import com.ultikits.ultitools.ui.*;
+import com.ultikits.ultitools.ui.layout.Theme;
+import org.bukkit.inventory.ItemStack;
 import com.ultikits.ultitools.testkit.ui.TestDialogs;
 
 import com.ultikits.ultitools.utils.EconomyUtils;
@@ -126,12 +128,13 @@ class KitBrowserGuiTest {
                 .map(t -> t.key()).filter(k -> k != null && k.startsWith("kit-")))
                 .containsExactlyElementsOf(catalogue.stream().skip((page - 1) * 7L).limit(7)
                         .map(k -> "kit-" + k.getName()).toList());
-        if (count > 0) assertThat(lines()).contains(page + "/" + pages);
+        if (pages > 1) assertThat(lines()).contains(page + "/" + pages);
+        else if (count > 0) assertThat(lines()).doesNotContain("1/1");
         else assertThat(lines()).contains("No kits available");
     }
 
     @ParameterizedTest
-    @CsvSource({"chest,CHEST", "diamond,DIAMOND", "NOT_A_REAL_ITEM,CHEST"})
+    @CsvSource({"chest,BUNDLE", "grass_block,OAK_SAPLING", "diamond,DIAMOND", "NOT_A_REAL_ITEM,BUNDLE"})
     void kitIconResolvesMaterialAndRendersLegacyText(String configured, Material material) {
         var kit = kit("first");
         kit.setIcon(configured);
@@ -330,11 +333,12 @@ class KitBrowserGuiTest {
     @ValueSource(strings = {"en-US", "zh-CN"})
     void fullPanelFitsAndReturnsToOriginalPage(String language) {
         config.setKitsPerPage(28);
+        server.getPluginManager().getPlugin("UltiTools").getConfig().set("language", "auto");
         player.setLocale(Locale.forLanguageTag(language));
         var all = IntStream.range(0, 16).mapToObj(i -> kit("kit" + i)).toList();
         for (var k : all) {
             k.setDisplayName("W".repeat(100));
-            k.setDescription(List.of("极长".repeat(100)));
+            k.setDescription(List.of("&n&o&m&0Long\ntext"));
             k.setPrice(3000);
             when(kits.readItems(k)).thenReturn(IntStream.range(0, 9)
                     .mapToObj(i -> new org.bukkit.inventory.ItemStack(Material.DIAMOND, 64))
@@ -342,15 +346,70 @@ class KitBrowserGuiTest {
         }
         when(kits.getAvailableKits(player)).thenReturn(all);
         open(1);
+        assertThat(lines()).contains(language.startsWith("zh") ? "礼包列表" : "Kit List");
         assertThat(lines()).contains("2/2");
         assertThat(dialogs.layout(player).orElseThrow().targets().stream()
                 .filter(t -> t.key() != null && t.key().startsWith("kit-"))).hasSize(8);
         click("kit-kit8");
-        assertThat(lines()).contains("1/3", "64 × diamond");
+        assertThat(lines()).contains("1/3", "64 × Diamond");
         click(pager());
-        assertThat(lines()).contains("2/3", "64 × diamond");
+        assertThat(lines()).contains("2/3", "64 × Diamond");
         click("back-kit8");
         assertThat(lines()).contains("2/2");
+    }
+
+    @Test
+    void darkCardsAndDetailsKeepNativeNamesOutOfPanelText() {
+        var kit = kit("first");
+        kit.setDisplayName("&0&o&nDark\nname");
+        var book = new ItemStack(Material.ENCHANTED_BOOK);
+        var stored = (org.bukkit.inventory.meta.EnchantmentStorageMeta) book.getItemMeta();
+        stored.addStoredEnchant(org.bukkit.enchantments.Enchantment.SHARPNESS, 3, true);
+        book.setItemMeta(stored);
+        var potion = new ItemStack(Material.POTION);
+        var brew = (org.bukkit.inventory.meta.PotionMeta) potion.getItemMeta();
+        brew.setBasePotionType(org.bukkit.potion.PotionType.HEALING);
+        potion.setItemMeta(brew);
+        when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
+        when(kits.readItems(kit)).thenReturn(new ItemStack[]{book, potion});
+        var browser = new KitBrowserGui(ui, messages, player, kits, config, clock, 0);
+        var list = (Layout<?>) browser.view(KitBrowserGui.State.list(0));
+        assertThat(list.theme()).isSameAs(Theme.DARK);
+        assertThat(messages.render(list.title(), player).color()).isNull();
+        var fallback = (Choice<?>) list.fallback();
+        assertThat(fallback.explicitTheme()).isSameAs(Theme.DARK);
+        assertThat(list.footer()).isNull();
+        when(kits.getKit("first")).thenReturn(kit);
+        var offer = new KitBrowserGui.Offer("first", 0, "");
+        var detail = (Layout<?>) browser.view(new KitBrowserGui.State(0, offer, 0, false, List.of()));
+        assertThat(detail.theme()).isSameAs(Theme.DARK);
+        var choice = (Choice<?>) detail.fallback();
+        assertThat(choice.options()).hasSize(2).allSatisfy(option ->
+                assertThat(messages.render(option.label(), player)).isEqualTo(Component.text(
+                        option.value() instanceof KitBrowserGui.Claim ? "Claim" : "Back")));
+        assertThat(choice.body().stream().map(t -> messages.render(t, player).toString()))
+                .anyMatch(t -> t.contains("item.minecraft.enchanted_book"));
+        assertThat(browser.view(new KitBrowserGui.State(0, offer, 0, true, List.of())).explicitTheme())
+                .isSameAs(Theme.DARK);
+        assertThat(browser.view(new KitBrowserGui.State(0, null, 0, false, List.of(Text.plain("OK"))))
+                .explicitTheme()).isSameAs(Theme.DARK);
+        open(0);
+        assertThat(lines()).contains("Dark name");
+        click("kit-first");
+        assertThat(String.join(" ", lines())).contains("Sharpness 3", "Healing")
+                .doesNotContain("item.minecraft.", "block.minecraft.");
+    }
+
+    @Test
+    void wrapsDescriptionsWithoutSplittingWords() {
+        var kit = kit("first");
+        kit.setDescription(List.of("mountains ".repeat(6), "山".repeat(40)));
+        when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
+        open(0);
+        click("kit-first");
+        assertThat(lines()).contains("mountains mountains mountains", "山".repeat(30));
+        click(pager());
+        assertThat(lines()).contains("山".repeat(10));
     }
 
     private String pager() {
