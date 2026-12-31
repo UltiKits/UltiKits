@@ -13,11 +13,11 @@ Requires UltiTools-API 7.15.0 or later. To upgrade from 5.0.0, stop the server, 
 
 - **Save and Cancel have switched places in `/kits edit`.** Cancel is now at the bottom left (slot 45) and Save at the bottom right (slot 53).
 - The editor title is now dark blue. If a long name is shortened in the title, hover over the book in the middle of the bottom row to see the full name. Your configured kit names and translations are left intact.
-- Plain dialog buttons and detail text now default to white. Custom kit names and list tooltips retain their colors.
+- Plain dialog buttons and detail text are now white. Kit descriptions and custom item names appear without their configured colors in these dialogs. Custom kit names and list tooltips retain their colors.
 
 ### Known limitations
 
-The kit details panel currently shows English names for items without custom names. Hover over an item to see its name in your client's language.
+The kit details panel currently shows English names for items without custom names. Hover over an item to see its name in your client's language. Enchantment names on enchanted books and potion effect names remain in English both on the panel and in the tooltip.
 
 ### 中文
 
@@ -27,11 +27,11 @@ The kit details panel currently shows English names for items without custom nam
 
 - **`/kits edit` 中的保存和取消已对调。** 左下角（槽位 45）是取消，右下角（槽位 53）是保存。
 - 编辑器标题改为深蓝色。标题中的长名称若被截短，可将鼠标移到底栏中央的书上查看全名。服主自定义的礼包名和翻译不会被覆盖。
-- 普通对话框的按钮和详情正文默认使用白字。自定义礼包名和列表悬停提示保留原色。
+- 普通对话框的按钮和详情正文改用白字，礼包描述和物品自定义名的颜色在这里不显示。自定义礼包名和列表悬停提示保留原色。
 
 ### 已知限制
 
-礼包详情面板中，没有自定义名称的物品暂时显示英文名。将鼠标移到物品上即可看到客户端语言对应的名称。
+礼包详情面板中，没有自定义名称的物品暂时显示英文名。将鼠标移到物品上即可看到客户端语言对应的名称。附魔书的附魔名和药水效果名在面板和悬停提示中都显示英文。
 
 ## [5.0.0] - 2026-12-31
 
