@@ -231,14 +231,16 @@ public final class KitBrowserGui {
             var status = status(kit);
             var summary = label("kits.gui.summary", Arg.text("kit", name), Arg.text("price", price(offer)),
                     Arg.text("status", status.text));
-            plain.option(new ChoiceOption<>(action, name, summary));
+            Text plainName = clean(name);
+            Text plainSummary = clean(summary);
+            plain.option(new ChoiceOption<>(action, dialogName(name), summary));
             Material icon = material(kit.getIcon());
             Text tag = kit.isFree() ? clean(label("kits.panel.free")) : clean(Text.plain(KitPrice.format(offer.price)));
-            cards.add(new KitCard(icon, clean(name), tag, kit.isFree(), clean(status.text), status.tone,
-                    clean(summary), hint(summary), action));
+            cards.add(new KitCard(icon, plainName, tag, kit.isFree(), clean(status.text), status.tone,
+                    plainSummary, hint(summary), action));
         }
-        if (index > 0) plain.option(new Browse(index - 1), label("kits.gui.previous_page"));
-        if (index + 1 < pages) plain.option(new Browse(index + 1), label("kits.gui.next_page"));
+        if (index > 0) plain.option(new Browse(index - 1), clean(label("kits.gui.previous_page")));
+        if (index + 1 < pages) plain.option(new Browse(index + 1), clean(label("kits.gui.next_page")));
         return KitPanel.page(title, plain.build(), scope -> {
             var p = new KitPanel<Object>(scope, 288, 162);
             var count = Arg.number("count", kits.size());
@@ -351,8 +353,10 @@ public final class KitBrowserGui {
         body.addAll(stacks);
         int plainPages = Math.ceilDiv(body.size(), 4);
         int plainPart = Math.clamp(state.part, 0, plainPages-1);
-        var plain = Choice.<Object>builder(title).theme(Theme.DARK).addBody(name).addBody(cost).addBody(stateLine);
-        body.subList(plainPart*4, Math.min(body.size(), plainPart*4+4)).forEach(e -> plain.addBody(e.original));
+        var plain = Choice.<Object>builder(title).theme(Theme.DARK)
+                .addBody(dialogName(name)).addBody(clean(cost)).addBody(clean(stateLine));
+        body.subList(plainPart*4, Math.min(body.size(), plainPart*4+4))
+                .forEach(e -> plain.addBody(Text.literal(withoutColor(messages.render(e.original, player)))));
         var back = new Browse(state.index);
         var claim = new Claim(state.offer);
         var backText = clean(label("kits.gui.back"));
@@ -360,8 +364,8 @@ public final class KitBrowserGui {
         plain.option(back, backText);
         if (plainPages > 1) {
             plain.addBody(counter(plainPart, plainPages));
-            if (plainPart > 0) plain.option(new Details(state.index, state.offer, plainPart-1), label("kits.gui.previous_page"));
-            if (plainPart+1 < plainPages) plain.option(new Details(state.index, state.offer, plainPart+1), label("kits.gui.next_page"));
+            if (plainPart > 0) plain.option(new Details(state.index, state.offer, plainPart-1), clean(label("kits.gui.previous_page")));
+            if (plainPart+1 < plainPages) plain.option(new Details(state.index, state.offer, plainPart+1), clean(label("kits.gui.next_page")));
         }
         plain.option(claim, claimText);
         return KitPanel.page(title, plain.build(), scope -> {
@@ -422,6 +426,15 @@ public final class KitBrowserGui {
 
     private String plain(Text text) {
         return PlainTextComponentSerializer.plainText().serialize(messages.render(text, player)).replaceAll("\\R", " ");
+    }
+
+    private Text dialogName(Text name) {
+        // KitMessages returns literals for operator-defined names and translations for stock names.
+        return name instanceof Text.Translated ? clean(name) : name;
+    }
+
+    private static Component withoutColor(Component line) {
+        return line.color(null).children(line.children().stream().map(KitBrowserGui::withoutColor).toList());
     }
 
     private Text clean(Text text) {

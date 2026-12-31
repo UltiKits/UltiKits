@@ -28,6 +28,7 @@ import com.ultikits.ultitools.ui.UiResult;
 import com.ultikits.ultitools.ui.UiService;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
@@ -44,9 +45,9 @@ import java.util.concurrent.CompletableFuture;
 public class KitEditorGui extends DeclarativeGui {
     /** The most item stacks the editor can show. */
     public static final int ITEM_SLOTS = 45;
-    private static final int SAVE_SLOT = 45;
+    private static final int SAVE_SLOT = 53;
     private static final int INFO_SLOT = 49;
-    private static final int CANCEL_SLOT = 53;
+    private static final int CANCEL_SLOT = 45;
 
     private final Messages messages;
     private final KitService kitService;
@@ -105,7 +106,23 @@ public class KitEditorGui extends DeclarativeGui {
     private static Text title(Messages messages, KitDefinition kit, Player player) {
         var rendered = messages.render(KitMessages.name(messages, kit, false), player);
         String plain = PlainTextComponentSerializer.plainText().serialize(rendered);
-        return Text.literal(Component.text(plain, NamedTextColor.GOLD, TextDecoration.BOLD));
+        return Text.literal(Component.text(header(plain), TextColor.color(0x243651), TextDecoration.BOLD));
+    }
+
+    // Reserve 160 pixels between the chest margins. The book keeps the complete styled name.
+    private static String header(String name) {
+        String line = name.replaceAll("\\R", " ");
+        int width = 0;
+        int end = 0;
+        for (int i = 0; i < line.length();) {
+            int cp = line.codePointAt(i);
+            i += Character.charCount(cp);
+            // Conservative bold advances for the vanilla Latin and Unicode fonts.
+            width += cp >= 32 && cp < 127 && cp != '@' && cp != '~' ? 7 : 10;
+            if (width > 160) return line.substring(0, end) + "...";
+            if (width <= 151) end = i;
+        }
+        return line;
     }
 
     @Override
@@ -125,9 +142,9 @@ public class KitEditorGui extends DeclarativeGui {
 
         var cancel = ItemSpec.builder(Material.BARRIER).name(label("kits.editor.cancel")).build();
         root.child(ItemDisplay.builder(cancel).slot(CANCEL_SLOT).onClick(click -> click.session().close()).build());
-        var glass = ItemSpec.builder(Material.BLACK_STAINED_GLASS_PANE).name(Text.plain(" ")).build();
-        for (int slot = SAVE_SLOT + 1; slot < CANCEL_SLOT; slot++) {
-            if (slot != INFO_SLOT) {
+        var glass = ItemSpec.builder(Material.GRAY_STAINED_GLASS_PANE).name(Text.plain(" ")).build();
+        for (int slot = ITEM_SLOTS; slot < ITEM_SLOTS + 9; slot++) {
+            if (slot != CANCEL_SLOT && slot != INFO_SLOT && slot != SAVE_SLOT) {
                 root.child(ItemDisplay.builder(glass).slot(slot).build());
             }
         }

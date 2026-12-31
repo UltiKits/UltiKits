@@ -368,6 +368,34 @@ class KitBrowserGuiTest {
     }
 
     @Test
+    void plainDetailsKeepTranslationsAndUseNativeWhiteAcrossPages() {
+        var kit = kit("starter");
+        kit.setDisplayName("&aStarter Kit");
+        kit.setLevelRequired(5);
+        kit.setDescription(List.of("&7Basic gear", "More"));
+        when(kits.getKit("starter")).thenReturn(kit);
+        when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
+        when(kits.readItems(kit)).thenReturn(new ItemStack[]{new ItemStack(Material.STONE)});
+        var browser = new KitBrowserGui(ui, messages, player, kits, config, clock, 0);
+        var list = (Choice<?>) ((Layout<?>) browser.view(KitBrowserGui.State.list(0))).fallback();
+        assertNativeWhite(messages.render(list.options().getFirst().label(), player));
+        var offer = new KitBrowserGui.Offer("starter", 0, "");
+        for (int page = 0; page < 2; page++) {
+            var layout = (Layout<?>) browser.view(new KitBrowserGui.State(0, offer, page, false, List.of()));
+            var choice = (Choice<?>) layout.fallback();
+            assertThat(choice.options()).hasSize(3).allSatisfy(o -> assertNativeWhite(messages.render(o.label(), player)));
+            var lines = choice.body().stream().map(t -> messages.render(t, player)).toList();
+            lines.forEach(KitBrowserGuiTest::assertNativeWhite);
+            if (page == 1) assertThat(lines.toString()).contains("TranslatableComponent", "block.minecraft.stone");
+        }
+    }
+
+    private static void assertNativeWhite(Component line) {
+        assertThat(line.color() == null || line.color().value() == 0xffffff).as("%s", line).isTrue();
+        line.children().forEach(KitBrowserGuiTest::assertNativeWhite);
+    }
+
+    @Test
     void darkCardsAndDetailsKeepNativeNamesOutOfPanelText() {
         var kit = kit("first");
         kit.setDisplayName("&0&o&nDark\nname");
@@ -387,7 +415,12 @@ class KitBrowserGuiTest {
         assertThat(messages.render(list.title(), player).color()).isNull();
         var fallback = (Choice<?>) list.fallback();
         assertThat(fallback.columns()).isEqualTo(1);
-        assertThat(fallback.options().getFirst().tooltip()).isNotNull();
+        var card = fallback.options().getFirst();
+        assertThat(messages.render(card.label(), player)).isEqualTo(
+                com.ultikits.plugins.kits.text.LegacyConfigText.text(kit.getDisplayName()));
+        var summary = messages.render(card.tooltip(), player);
+        assertThat(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacyAmpersand()
+                .serialize(summary)).contains("&0", "Dark\nname", "&aFree", "&aAvailable");
         assertThat(fallback.explicitTheme()).isSameAs(Theme.DARK);
         assertThat(list.footer()).isNull();
         when(kits.getKit("first")).thenReturn(kit);

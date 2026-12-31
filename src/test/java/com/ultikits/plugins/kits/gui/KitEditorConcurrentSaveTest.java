@@ -69,7 +69,7 @@ class KitEditorConcurrentSaveTest {
             assertThat(emeralds(player)).isEqualTo(3);
             assertThat(player.getOpenInventory().getItem(0).isEmpty()).isTrue();
         }
-        click(server, first, 45, ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        click(server, first, 53, ClickType.LEFT, InventoryAction.PICKUP_ALL);
         time.advanceTicks(3);
         assertThat(firstScreen.isOpen()).isFalse();
         assertThat(kits.deserializeItems(kits.getKit(kit.getName()).getItems())).isEmpty();
@@ -80,7 +80,7 @@ class KitEditorConcurrentSaveTest {
         click(server, second, 54, ClickType.SHIFT_RIGHT, InventoryAction.MOVE_TO_OTHER_INVENTORY);
         assertThat(second.getInventory().contains(Material.GOLDEN_APPLE)).isFalse();
         assertThat(second.getOpenInventory().getItem(0)).isEqualTo(contribution);
-        click(server, second, 45, ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        click(server, second, 53, ClickType.LEFT, InventoryAction.PICKUP_ALL);
         time.advanceTicks(3);
         assertThat(secondScreen.isOpen()).isFalse();
         assertThat(emeralds(first) + emeralds(second)).isEqualTo(3);

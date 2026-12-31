@@ -87,13 +87,13 @@ class KitEditorGuiTest {
         assertThat(view.getItem(0)).isEqualTo(loan);
         assertThat(view.getItem(3)).isNull();
         assertThat(view.getItem(44)).isEqualTo(tail);
-        assertThat(view.getItem(45).getType()).isEqualTo(Material.EMERALD);
+        assertThat(view.getItem(53).getType()).isEqualTo(Material.EMERALD);
         player.getInventory().setItem(9, contribution.clone());
         click(server, player, 0, ClickType.SHIFT_LEFT, InventoryAction.MOVE_TO_OTHER_INVENTORY);
         click(server, player, 54, ClickType.SHIFT_RIGHT, InventoryAction.MOVE_TO_OTHER_INVENTORY);
         assertThat(Arrays.asList(player.getInventory().getContents())).contains(loan);
         assertThat(view.getItem(0)).isEqualTo(contribution);
-        click(server, player, 45, ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        click(server, player, 53, ClickType.LEFT, InventoryAction.PICKUP_ALL);
         time.advanceTicks(3);
 
         verify(kits).saveKitItems(eq(kit.getName()), org.mockito.AdditionalMatchers.aryEq(new ItemStack[]{contribution, tail}), isNull());
@@ -137,23 +137,26 @@ class KitEditorGuiTest {
         time.advanceTicks(1);
         var view = player.getOpenInventory();
         assertThat(view.getTopInventory().getSize()).isEqualTo(54);
+        var title = messages.render(session.current().title(), player);
+        assertThat(title.color().value()).isEqualTo(0x243651);
+        assertThat(PlainTextComponentSerializer.plainText().serialize(title)).isEqualTo("Test kit");
         assertThat(session.current().bindings()).hasSize(45);
         for (int slot = 0; slot < 45; slot++) {
             assertThat(view.getItem(slot)).isNull();
         }
         for (int slot = 45; slot <= 53; slot++) {
             Material expected = switch (slot) {
-                case 45 -> Material.EMERALD;
+                case 53 -> Material.EMERALD;
                 case 49 -> Material.BOOK;
-                case 53 -> Material.BARRIER;
-                default -> Material.BLACK_STAINED_GLASS_PANE;
+                case 45 -> Material.BARRIER;
+                default -> Material.GRAY_STAINED_GLASS_PANE;
             };
             assertThat(view.getItem(slot).getType()).isEqualTo(expected);
         }
         var book = session.current().item(GridSlot.ofIndex(49)).orElseThrow().icon();
         assertThat(book.lore()).singleElement().satisfies(line -> assertThat(PlainTextComponentSerializer.plainText()
                 .serialize(messages.render(line, player))).isEqualTo("Test kit"));
-        click(server, player, 53, ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        click(server, player, 45, ClickType.LEFT, InventoryAction.PICKUP_ALL);
         time.advanceTicks(3);
         assertThat(session.isOpen()).isFalse();
         assertThat(player.nextComponentMessage()).isNull();
@@ -174,7 +177,7 @@ class KitEditorGuiTest {
         click(server, player, 4, ClickType.RIGHT, InventoryAction.PICKUP_HALF);
         assertThat(player.getOpenInventory().getItem(4)).isEqualTo(new ItemStack(Material.EMERALD, 4));
         assertThat(player.getItemOnCursor()).isEqualTo(new ItemStack(Material.EMERALD, 4));
-        click(server, player, 53, ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        click(server, player, 45, ClickType.LEFT, InventoryAction.PICKUP_ALL);
         time.advanceTicks(3);
 
         assertThat(session.isOpen()).isFalse();
@@ -195,8 +198,29 @@ class KitEditorGuiTest {
         new KitEditorGui(ui, scheduler, messages, player, kits, kit, guard).open();
         new TestTime(server).advanceTicks(1);
         assertThat(player.getOpenInventory().getItem(44)).isEqualTo(prefill[44]);
-        assertThat(player.getOpenInventory().getItem(45).getType()).isEqualTo(Material.EMERALD);
-        assertThat(player.getOpenInventory().getItem(53).getType()).isEqualTo(Material.BARRIER);
+        assertThat(player.getOpenInventory().getItem(53).getType()).isEqualTo(Material.EMERALD);
+        assertThat(player.getOpenInventory().getItem(45).getType()).isEqualTo(Material.BARRIER);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"W", "界"})
+    void longNamesFitTheHeaderAndKeepTheirFullColorAndTextInTheBook(String glyph, ServerMock server) {
+        var kit = fixture();
+        kit.setItems("");
+        var name = glyph.repeat(40);
+        kit.setDisplayName("&b" + name);
+        var player = server.addPlayer();
+        var session = new KitEditorGui(ui, scheduler, messages, player, kits, kit, guard).open();
+        new TestTime(server).advanceTicks(1);
+        var plain = PlainTextComponentSerializer.plainText();
+        var title = plain.serialize(messages.render(session.current().title(), player));
+        assertThat(title).startsWith(glyph).endsWith("...");
+        assertThat((title.length() - 3) * (glyph.equals("W") ? 7 : 10) + 9).isLessThanOrEqualTo(160);
+        var book = session.current().item(GridSlot.ofIndex(49)).orElseThrow().icon();
+        var full = messages.render(book.lore().getFirst(), player);
+        assertThat(plain.serialize(full)).isEqualTo(name);
+        assertThat(full.color().value()).isEqualTo(0x55FFFF);
+        assertThat(kit.getDisplayName()).isEqualTo("&b" + name);
     }
 
     private static KitDefinition fixture() {
