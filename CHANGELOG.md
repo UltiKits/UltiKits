@@ -7,7 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [5.0.0] - 2026-12-31
 
-Requires UltiTools-API 7.15.0 or later (previously 7.8.0). Upgrade the framework first. Stop the server, back up your settings, `kits/` and claim records, replace the UltiKits JAR and restart. Upgrading from 4.0.2 or 4.0.3 requires no changes to settings, kit files or claim records. If you use an earlier version, first read the sections newer than your version in this order:
+Requires UltiTools-API 7.15.0 or later (previously 7.8.0). Stop the server, back up your settings, `kits/` and claim records, replace both the UltiTools and UltiKits JARs, then start the server. Upgrading from 4.0.2 or 4.0.3 requires no changes to settings, kit files or claim records. If you use an earlier version, first read the sections newer than your version in this order:
 
 1. [2.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#200---2026-10-21)
 2. [2.1.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#210---2026-11-09)
@@ -18,13 +18,14 @@ Requires UltiTools-API 7.15.0 or later (previously 7.8.0). Upgrade the framework
 
 ### Kit browser
 
-- Open a kit in `/kits` to check its item stacks, price, cooldown and requirements. In the browser, paid kits charge you only after you confirm the displayed price. Cancel comes before the payment button, which shows the amount. The plain dialog and optional panel run the same checks. The command `/kits claim <name>` still charges for paid kits without a confirmation screen. The kit editor is unchanged.
+- Open a kit in `/kits` to check its item stacks, price, cooldown and requirements. In the browser, paid kits charge you only after you confirm the displayed price. Cancel comes before the payment button, which shows the amount. The plain dialog and optional panel run the same checks. The kit editor is unchanged.
+- If your client cannot display dialogs, use `/kits list` to see available kits and `/kits claim <name>` to claim one. The claim command still charges for paid kits without a confirmation screen.
 - In the plain list, hover over a kit name to see its price and status. The panel shows prices on kit cards, previews three item stacks per detail page and shows progress if you are below the required level. Items without a static sprite use substitute artwork.
 - `kits_per_page` still accepts 7–28. Values above 8 show 8 kits per page.
 
 ### Optional resource pack
 
-Players may be asked to download the pack the next time they join. They can decline and use the plain dialog. To disable the panel, set `mode` under `dialog-panel` to `"off"` in `plugins/UltiTools/config.yml`. Framework upgrades do not add this section to existing files. Add it if missing, then run `/ul reload`.
+After someone first opens a panel or dialog on the server, players may be asked to download the pack on subsequent joins. Players already online need to reconnect to see the prompt. They can decline and use the plain dialog. To disable the panel, set `mode` under `dialog-panel` to `"off"` in `plugins/UltiTools/config.yml`. Framework upgrades do not add this section to existing files. Add it if missing, then run `/ul reload`.
 
 ### Custom translations
 
@@ -36,7 +37,7 @@ Players may be asked to download the pack the next time they join. They can decl
 
 ### 升级说明
 
-UltiTools-API 最低版本从 7.8.0 提升至 7.15.0。请先将框架升级到 7.15.0 或更高版本，再停服，备份配置、`kits/` 和领取记录，替换 UltiKits JAR 后启动服务器。从 4.0.2 或 4.0.3 升级无需修改配置、礼包文件或领取记录。从更早的版本升级时，请先按以下顺序阅读比当前版本新的章节。
+UltiTools-API 最低版本从 7.8.0 提升至 7.15.0。请先停服，备份配置、`kits/` 和领取记录，再替换 UltiTools 和 UltiKits 的两个 JAR，最后启动服务器。从 4.0.2 或 4.0.3 升级无需修改配置、礼包文件或领取记录。从更早的版本升级时，请先按以下顺序阅读比当前版本新的章节。
 
 1. [2.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#200---2026-10-21)
 2. [2.1.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#210---2026-11-09)
@@ -47,13 +48,14 @@ UltiTools-API 最低版本从 7.8.0 提升至 7.15.0。请先将框架升级到 
 
 ### 礼包浏览
 
-- 在 `/kits` 中打开礼包即可查看物品、价格、冷却时间和领取条件。付费礼包要确认页面显示的价格后才会扣款。付款页先列出取消按钮，再列出标有金额的支付按钮。普通对话框和可选面板执行相同的检查。执行 `/kits claim <名字>` 领取付费礼包时仍会直接扣款，没有确认页。礼包编辑器不变。
+- 在 `/kits` 中打开礼包即可查看物品、价格、冷却时间和领取条件。付费礼包要确认页面显示的价格后才会扣款。付款页先列出取消按钮，再列出标有金额的支付按钮。普通对话框和可选面板执行相同的检查。礼包编辑器不变。
+- 如果客户端无法显示对话框，可以用 `/kits list` 查看可用礼包，用 `/kits claim <名字>` 领取。用命令领取付费礼包时仍会直接扣款，没有确认页。
 - 在普通列表中，将鼠标悬停在礼包名称上即可查看价格和状态。面板的礼包卡片直接显示价格，详情页每页预览三组物品，等级不足时显示进度。没有静态图标的物品使用替代图案。
 - `kits_per_page` 仍接受 7–28，大于 8 时每页显示 8 个礼包。
 
 ### 可选材质包
 
-玩家下次进服时可能会收到下载材质包的询问，拒绝后仍可使用普通对话框。要关闭面板，请在 `plugins/UltiTools/config.yml` 中将 `dialog-panel` 下的 `mode` 设为 `"off"`。框架升级不会自动在已有配置中添加这一节。若缺少这一节，请手动添加，改完执行 `/ul reload`。
+服务器上第一次有人打开面板或对话框后，玩家再进服时才可能收到下载材质包的询问。当时在线的玩家需要重新进服才能看到提示。拒绝后仍可使用普通对话框。要关闭面板，请在 `plugins/UltiTools/config.yml` 中将 `dialog-panel` 下的 `mode` 设为 `"off"`。框架升级不会自动在已有配置中添加这一节。若缺少这一节，请手动添加，改完执行 `/ul reload`。
 
 ### 自定义翻译
 
