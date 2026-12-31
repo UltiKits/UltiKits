@@ -37,11 +37,12 @@ final class KitPanel<A> {
     }
 
     void drawText(int x, int y, Text text, FontSize size, int color, boolean bold) {
-        canvas.at(x, y, Node.<A>text(text).size(size).color(color).bold(bold));
+        canvas.at(x, y, line(text, 288-x, size, color, bold));
     }
 
-    void right(int edge, int y, Text text, FontSize size, int color, boolean bold) {
-        drawText(edge - scope.width(text, size, bold), y, text, size, color, bold);
+    void right(int edge, int y, int limit, Text text, FontSize size, int color, boolean bold) {
+        int width = Math.clamp(scope.width(text, size, bold), 1, limit);
+        canvas.at(edge-width, y, line(text, width, size, color, bold));
     }
 
     void chevron(int x, int y, boolean next, int color) {
@@ -180,11 +181,11 @@ final class KitPanel<A> {
     void locked(Material icon, int level, int required, Text reason, Text need, Text current, Text missing) {
         tile(0, 31, 288, 47, CARD);
         slot(9, 44, icon);
-        drawText(40, 45, reason, MEDIUM, GOLD, true);
+        canvas.at(40, 45, line(reason, 146, MEDIUM, GOLD, true));
         drawText(40, 63, need, BODY, MUTED, false);
-        right(276, 45, current, MEDIUM, WHITE, false);
+        right(276, 45, 86, current, MEDIUM, WHITE, false);
         for (int i = 0; i < 30; i++) rect(11+i*9, 87, 7, 4, i < 30L*level/required ? ACCENT : 0x4d566d);
-        drawText(11, 99, missing, BODY, MUTED, false);
-        right(276, 99, Text.plain(level + " / " + required), BODY, ACCENT, false);
+        canvas.at(11, 99, line(missing, 165, BODY, MUTED, false));
+        right(276, 99, 96, Text.plain(level + " / " + required), BODY, ACCENT, false);
     }
 }

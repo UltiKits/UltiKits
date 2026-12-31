@@ -562,6 +562,89 @@ class KitBrowserGuiTest {
         }
     }
 
+    @ParameterizedTest
+    @EnumSource(KitService.ClaimResult.class)
+    void completeResultIsVisibleInBothLanguages(KitService.ClaimResult result) {
+        var kit = kit("first");
+        when(kits.getKit("first")).thenReturn(kit);
+        server.getPluginManager().getPlugin("UltiTools").getConfig().set("language", "auto");
+        var browser = new KitBrowserGui(ui, messages, player, kits, config, clock, 0);
+        for (var locale : List.of(Locale.US, Locale.SIMPLIFIED_CHINESE)) {
+            player.setLocale(locale);
+            var reply = com.ultikits.plugins.kits.text.KitMessages.claimText(messages, kits, player, "first", kit, result);
+            var body = result == KitService.ClaimResult.SUCCESS
+                    ? List.of(reply, Text.of(messages.key("kits.claim.charged"), Arg.string("price", "10 Coins"))) : List.of(reply);
+            var layout = (Layout<?>) browser.view(new KitBrowserGui.State(0, null, 0, false, body));
+            var scope = TestLayout.scope(layout, locale, t -> messages.render(t, player));
+            var lines = TestLayout.record(layout, scope).lines();
+            var visible = lines.subList(1, lines.size()-1);
+            assertThat(String.join("", visible)).as("%s %s", result, locale)
+                    .isEqualTo(body.stream().map(scope::plain).collect(java.util.stream.Collectors.joining()));
+            assertThat(visible).allSatisfy(line ->
+                    assertThat(scope.width(Text.plain(line), FontSize.BODY, false)).isLessThanOrEqualTo(276));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void oversizedPurchaseHandlesCancelRepricingAndRepeatedClicks(boolean reprice) {
+        var kit = kit("first");
+        kit.setDisplayName("W".repeat(181));
+        kit.setPrice(10);
+        when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
+        when(kits.claimKit(player, "first")).thenReturn(KitService.ClaimResult.SUCCESS);
+        open(0);
+        click("kit-first");
+        click("claim-first");
+        assertThat(dialogs.layout(player)).isEmpty();
+        var browser = new KitBrowserGui(ui, messages, player, kits, config, clock, 0);
+        var offer = new KitBrowserGui.Offer("first", 10, "");
+        var prompt = (Choice<?>) browser.view(new KitBrowserGui.State(0, offer, 0, true, List.of()));
+        assertThat(messages.render(prompt.cancel(), player)).isEqualTo(Component.text("Leave"));
+        assertThat(messages.render(prompt.options().getFirst().label(), player)).isEqualTo(Component.text("Cancel"));
+        assertThat(dialogs.current(player).orElseThrow().body()).contains("W".repeat(181), "Price: 10.0");
+        answer(false);
+        assertThat(hasKey("claim-first")).isTrue();
+        verify(kits, never()).claimKit(any(), any());
+        click("claim-first");
+        if (reprice) kit.setPrice(20);
+        dialogs.click(player, true);
+        dialogs.click(player, true);
+        advance();
+        verify(kits, times(reprice ? 0 : 1)).claimKit(player, "first");
+        if (reprice) new MessageAssertions(messages).assertMessage(player, messages.key("kits.claim.price_changed"));
+    }
+
+    @Test
+    void longCustomTranslationsKeepPanelActions() {
+        var custom = mock(Messages.class, org.mockito.AdditionalAnswers.delegatesTo(messages));
+        org.mockito.Mockito.doAnswer(call -> {
+            Text key = call.getArgument(0);
+            return key instanceof Text.Translated ? Component.text("Very long translation ".repeat(32))
+                    : messages.render(key, player);
+        }).when(custom).render(any(Text.class), org.mockito.ArgumentMatchers.eq(player));
+        var kit = kit("first");
+        kit.setPrice(10);
+        when(kits.getKit("first")).thenReturn(kit);
+        when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
+        var browser = new KitBrowserGui(ui, custom, player, kits, config, clock, 0);
+        var offer = new KitBrowserGui.Offer("first", 10, "");
+        var detail = new KitBrowserGui.State(0, offer, 0, false, List.of());
+        java.util.function.Function<KitBrowserGui.State, List<String>> keys = state -> {
+            var layout = (Layout<?>) browser.view(state);
+            var scope = TestLayout.scope(layout, player.locale(), text -> custom.render(text, player));
+            return TestLayout.record(layout, scope).targets().stream().filter(t -> t.clickable()).map(t -> t.key()).toList();
+        };
+        assertThat(keys.apply(KitBrowserGui.State.list(0))).contains("kit-first");
+        assertThat(keys.apply(detail)).contains("back-first", "claim-first");
+        assertThat(keys.apply(new KitBrowserGui.State(0, offer, 0, true, List.of()))).containsExactly("cancel-first", "pay-first");
+        kit.setLevelRequired(30);
+        assertThat(keys.apply(detail)).contains("back-first").doesNotContain("claim-first");
+        var result = new KitBrowserGui.State(0, null, 0, false, List.of(Text.plain("result ".repeat(180))));
+        assertThat(keys.apply(result)).contains("ack", "pager.NEXT");
+        assertThat(keys.apply(browser.act(result, new KitBrowserGui.ResultPage(1)).orElseThrow())).contains("ack", "pager.PREVIOUS");
+    }
+
     private boolean hasKey(String key) {
         return dialogs.layout(player).map(l -> l.targets().stream().anyMatch(t -> key.equals(t.key()))).orElse(false);
     }
