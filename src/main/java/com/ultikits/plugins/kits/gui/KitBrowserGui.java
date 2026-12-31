@@ -277,6 +277,15 @@ public final class KitBrowserGui {
                 details.isEmpty() ? null : Text.plain(String.join(", ", details)));
     }
 
+    private static boolean closingPunctuation(int cp) {
+        return switch (Character.getType(cp)) {
+            case Character.END_PUNCTUATION, Character.FINAL_QUOTE_PUNCTUATION -> true;
+            case Character.OTHER_PUNCTUATION -> Character.UnicodeBlock.of(cp) == Character.UnicodeBlock.CJK_SYMBOLS_AND_PUNCTUATION
+                    || Character.UnicodeBlock.of(cp) == Character.UnicodeBlock.HALFWIDTH_AND_FULLWIDTH_FORMS;
+            default -> false;
+        };
+    }
+
     private void description(BuildScope scope, List<Entry> rows, Text original) {
         String value = plain(original).strip();
         var breaks = BreakIterator.getLineInstance(scope.locale());
@@ -291,7 +300,7 @@ public final class KitBrowserGui {
             if (end < value.length()) {
                 int boundary = breaks.preceding(end + 1);
                 if (boundary > start) end = boundary;
-                while (value.offsetByCodePoints(end, -1) > start && "，。！？、".indexOf(value.codePointAt(end)) >= 0)
+                while (value.offsetByCodePoints(end, -1) > start && closingPunctuation(value.codePointAt(end)))
                     end = value.offsetByCodePoints(end, -1);
             }
             rows.add(new Entry(Text.plain(value.substring(start, end).stripTrailing()), null, original));
