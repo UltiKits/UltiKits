@@ -5,14 +5,33 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 本文件记录本项目的所有重要更改，格式基于 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)。
 
-## [Unreleased]
+## [5.1.0] - 2027-01-01
+
+Requires UltiTools-API 7.15.0 or later. To upgrade from 5.0.0, stop the server, back up your settings, `kits/` and claim records, replace the UltiKits JAR and restart. No settings, kit files or claim records need conversion. For earlier versions, read the 5.0.0 section first.
 
 ### Changed
 
-- Administrators, Save and Cancel have switched places in `/kits edit` — **Cancel is now at the bottom left (45) and Save at the bottom right (53)**.
-  管理员请注意，`/kits edit` 的保存和取消已对调，**左下角（45）是取消，右下角（53）是保存**。
-- Editor titles now use dark blue and long names remain available in full on the center book. Plain buttons and detail text default to white. Custom kit names and list tooltips keep their colors.
-  编辑器标题改为深蓝色，长名称可在底栏中央的书上查看全文。普通对话框按钮和详情正文默认使用白字，自定义礼包名和列表悬停提示保留原色。
+- **Save and Cancel have switched places in `/kits edit`.** Cancel is now at the bottom left (slot 45) and Save at the bottom right (slot 53).
+- The editor title is now dark blue. If a long name is shortened in the title, hover over the book in the middle of the bottom row to see the full name. Your configured kit names and translations are left intact.
+- Plain dialog buttons and detail text now default to white. Custom kit names and list tooltips retain their colors.
+
+### Known limitations
+
+The kit details panel currently shows English names for items without custom names. Hover over an item to see its name in your client's language.
+
+### 中文
+
+需要 UltiTools-API 7.15.0 或更高版本。从 5.0.0 升级时，请停服，备份设置、`kits/` 和领取记录，替换 UltiKits JAR 后启动。设置、礼包文件和领取记录都无需修改。从更早版本升级，请先阅读 5.0.0 一节。
+
+### 变更
+
+- **`/kits edit` 中的保存和取消已对调。** 左下角（槽位 45）是取消，右下角（槽位 53）是保存。
+- 编辑器标题改为深蓝色。标题中的长名称若被截短，可将鼠标移到底栏中央的书上查看全名。服主自定义的礼包名和翻译不会被覆盖。
+- 普通对话框的按钮和详情正文默认使用白字。自定义礼包名和列表悬停提示保留原色。
+
+### 已知限制
+
+礼包详情面板中，没有自定义名称的物品暂时显示英文名。将鼠标移到物品上即可看到客户端语言对应的名称。
 
 ## [5.0.0] - 2026-12-31
 
