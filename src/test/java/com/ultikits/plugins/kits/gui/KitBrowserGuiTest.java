@@ -387,7 +387,12 @@ class KitBrowserGuiTest {
         assertThat(messages.render(list.title(), player).color()).isNull();
         var fallback = (Choice<?>) list.fallback();
         assertThat(fallback.columns()).isEqualTo(1);
-        assertThat(fallback.options().getFirst().tooltip()).isNotNull();
+        var card = fallback.options().getFirst();
+        assertThat(messages.render(card.label(), player)).isEqualTo(Component.text("Dark name"));
+        var summary = messages.render(card.tooltip(), player);
+        assertThat(summary.children()).isEmpty();
+        assertThat(summary.color()).isNull();
+        assertThat(summary.toString()).contains("Dark name", "Free", "Available");
         assertThat(fallback.explicitTheme()).isSameAs(Theme.DARK);
         assertThat(list.footer()).isNull();
         when(kits.getKit("first")).thenReturn(kit);

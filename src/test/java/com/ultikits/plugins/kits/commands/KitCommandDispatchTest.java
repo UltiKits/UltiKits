@@ -152,7 +152,7 @@ class KitCommandDispatchTest {
         new TestTime(server).advanceTicks(1);
 
         assertThat(replies(admin)).isEmpty();
-        assertThat(admin.getOpenInventory().getItem(45).getType()).isEqualTo(Material.EMERALD);
+        assertThat(admin.getOpenInventory().getItem(53).getType()).isEqualTo(Material.EMERALD);
         admin.closeInventory();
     }
 
@@ -380,7 +380,7 @@ class KitCommandDispatchTest {
     }
 
     private void clickSave() {
-        click(45, InventoryAction.PICKUP_ALL);
+        click(53, InventoryAction.PICKUP_ALL);
     }
 
     private void click(int slot, InventoryAction action) {

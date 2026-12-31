@@ -5,6 +5,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 本文件记录本项目的所有重要更改，格式基于 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)。
 
+## [Unreleased]
+
+### Changed
+
+- Administrators, Save and Cancel have switched places in `/kits edit` — **Cancel is now at the bottom left (45) and Save at the bottom right (53)**.
+  管理员请注意，`/kits edit` 的保存和取消已对调，**左下角（45）是取消，右下角（53）是保存**。
+- Editor titles now use dark blue and long names remain available in full on the center book. Plain kit list buttons and their summaries use white text.
+  编辑器标题改为深蓝色，长名称可在底栏中央的书上查看全文。普通礼包列表的按钮和摘要改为白字。
+
 ## [5.0.0] - 2026-12-31
 
 Requires UltiTools-API 7.15.0 or later (previously 7.8.0). Stop the server, back up your settings, `kits/` and claim records, replace both the UltiTools and UltiKits JARs, then start the server. Upgrading from 4.0.2 or 4.0.3 requires no changes to settings, kit files or claim records. If you use an earlier version, first read the sections newer than your version in this order:

@@ -47,6 +47,10 @@ file from a backup, or set `items: ""` to start with an empty kit, then run `/ki
 如果礼包保存的 `items` 无法读取，`/kits edit` 不会打开它，礼包文件保持不变。请从备份恢复该文件，或把它改为 `items: ""`
 以从空礼包开始，然后执行 `/kits reload`。
 
+In `/kits edit`, **Cancel** is at the bottom left and **Save** at the bottom right. Hover over the center book for the full kit name and description.
+
+`/kits edit` 底栏左侧为**取消**，右侧为**保存**。悬停在中间的书上可查看礼包全名和描述。
+
 The editor shows at most 45 item stacks. `/kits edit` does not open a kit that stores more and leaves the kit file
 unchanged; the kit can still be listed and claimed. To change its contents, back up the kit file outside the
 `kits/` folder, replace the whole `items` value in the original with `""` and run `/kits reload`. Then run

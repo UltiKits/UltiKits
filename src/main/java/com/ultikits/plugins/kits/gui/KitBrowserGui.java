@@ -231,14 +231,16 @@ public final class KitBrowserGui {
             var status = status(kit);
             var summary = label("kits.gui.summary", Arg.text("kit", name), Arg.text("price", price(offer)),
                     Arg.text("status", status.text));
-            plain.option(new ChoiceOption<>(action, name, summary));
+            Text plainName = clean(name);
+            Text plainSummary = clean(summary);
+            plain.option(new ChoiceOption<>(action, plainName, plainSummary));
             Material icon = material(kit.getIcon());
             Text tag = kit.isFree() ? clean(label("kits.panel.free")) : clean(Text.plain(KitPrice.format(offer.price)));
-            cards.add(new KitCard(icon, clean(name), tag, kit.isFree(), clean(status.text), status.tone,
-                    clean(summary), hint(summary), action));
+            cards.add(new KitCard(icon, plainName, tag, kit.isFree(), clean(status.text), status.tone,
+                    plainSummary, hint(summary), action));
         }
-        if (index > 0) plain.option(new Browse(index - 1), label("kits.gui.previous_page"));
-        if (index + 1 < pages) plain.option(new Browse(index + 1), label("kits.gui.next_page"));
+        if (index > 0) plain.option(new Browse(index - 1), clean(label("kits.gui.previous_page")));
+        if (index + 1 < pages) plain.option(new Browse(index + 1), clean(label("kits.gui.next_page")));
         return KitPanel.page(title, plain.build(), scope -> {
             var p = new KitPanel<Object>(scope, 288, 162);
             var count = Arg.number("count", kits.size());

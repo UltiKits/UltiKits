@@ -98,8 +98,11 @@ class KitsLanguageTest {
         player.setLocale(Locale.forLanguageTag(tag));
         var session = new KitEditorGui(ui, scheduler, messages, player, kits, kits.getKit("starter"), guard).open();
         new TestTime(server).advanceTicks(1);
-        assertThat(player.getOpenInventory().getItem(45).getType()).isEqualTo(Material.EMERALD);
-        var icon = session.current().item(GridSlot.ofIndex(45)).orElseThrow().icon();
+        assertThat(player.getOpenInventory().getItem(53).getType()).isEqualTo(Material.EMERALD);
+        var title = messages.render(session.current().title(), player);
+        assertThat(title.color().value()).isEqualTo(0x243651);
+        assertThat(plain(title)).isEqualTo(tag.equals("en-US") ? "Starter Kit" : "新手礼包");
+        var icon = session.current().item(GridSlot.ofIndex(53)).orElseThrow().icon();
         assertThat(icon.lore()).extracting(line -> plain(messages.render(line, player))).containsExactly(expected);
     }
 

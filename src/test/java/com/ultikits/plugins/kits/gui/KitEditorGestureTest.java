@@ -88,7 +88,7 @@ class KitEditorGestureTest {
         edit.click(54, click, InventoryAction.MOVE_TO_OTHER_INVENTORY);
         assertAmount(edit.player().getInventory().getItem(9), Material.GOLDEN_APPLE, 0);
         assertAmount(edit.view().getItem(1), Material.GOLDEN_APPLE, 2);
-        assertAmount(edit.view().getItem(45), Material.EMERALD, 1);
+        assertAmount(edit.view().getItem(53), Material.EMERALD, 1);
         edit.click(0, click, InventoryAction.MOVE_TO_OTHER_INVENTORY);
         assertAmount(edit.view().getItem(0), Material.EMERALD, 0);
         assertThat(amount(edit.player(), Material.EMERALD)).isEqualTo(8);
@@ -175,7 +175,7 @@ class KitEditorGestureTest {
         edit.time().advanceTicks(3);
         assertAmount(edit.view().getCursor(), Material.GOLDEN_APPLE, 8);
         assertAmount(edit.view().getItem(1), Material.GOLDEN_APPLE, 0);
-        assertAmount(edit.view().getItem(47), Material.BLACK_STAINED_GLASS_PANE, 1);
+        assertAmount(edit.view().getItem(47), Material.GRAY_STAINED_GLASS_PANE, 1);
         assertAmount(edit.view().getItem(54), Material.GOLDEN_APPLE, 0);
         edit.closeAndCheck(0);
     }
@@ -227,7 +227,7 @@ class KitEditorGestureTest {
         edit.click(0, ClickType.LEFT, InventoryAction.PICKUP_ALL);
         switch (route) {
             case "escape" -> edit.player().closeInventory();
-            case "cancel" -> edit.click(53, ClickType.LEFT, InventoryAction.PLACE_ALL);
+            case "cancel" -> edit.click(45, ClickType.LEFT, InventoryAction.PLACE_ALL);
             case "replacement" -> edit.player().openInventory(Bukkit.createInventory(null, 9));
             case "quit" -> edit.player().disconnect();
             default -> throw new AssertionError(route);
