@@ -135,7 +135,7 @@ class KitBrowserGuiTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"chest,BUNDLE", "grass_block,OAK_SAPLING", "diamond,DIAMOND", "NOT_A_REAL_ITEM,BUNDLE"})
+    @CsvSource({"chest,CHEST", "grass_block,OAK_SAPLING", "diamond,DIAMOND", "NOT_A_REAL_ITEM,BUNDLE"})
     void kitIconResolvesMaterialAndRendersLegacyText(String configured, Material material) {
         var kit = kit("first");
         kit.setIcon(configured);
@@ -386,6 +386,8 @@ class KitBrowserGuiTest {
         assertThat(list.theme()).isSameAs(Theme.DARK);
         assertThat(messages.render(list.title(), player).color()).isNull();
         var fallback = (Choice<?>) list.fallback();
+        assertThat(fallback.columns()).isEqualTo(1);
+        assertThat(fallback.options().getFirst().tooltip()).isNotNull();
         assertThat(fallback.explicitTheme()).isSameAs(Theme.DARK);
         assertThat(list.footer()).isNull();
         when(kits.getKit("first")).thenReturn(kit);
@@ -643,6 +645,38 @@ class KitBrowserGuiTest {
         var result = new KitBrowserGui.State(0, null, 0, false, List.of(Text.plain("result ".repeat(180))));
         assertThat(keys.apply(result)).contains("ack", "pager.NEXT");
         assertThat(keys.apply(browser.act(result, new KitBrowserGui.ResultPage(1)).orElseThrow())).contains("ack", "pager.PREVIOUS");
+    }
+
+    @Test
+    void everyItemUsesAStaticSpriteOrVisibleArtwork() throws Exception {
+        var names = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/kit-icons.txt"));
+        var sprites = new java.util.HashSet<>(List.of(names.split("\\s+")));
+        int checked = 0;
+        for (Material item : Material.values()) {
+            if (item.isLegacy() || !item.isItem() || item.isAir()) continue;
+            var panel = new KitPanel<Object>(null, 24, 24);
+            panel.slot(0, 0, item);
+            var node = ((Node.Stack<?>) panel.canvas.build()).layers().getLast().child();
+            if (node instanceof Node.Icon<?> icon) {
+                var material = ((UiIcon.Item) icon.icon()).material();
+                assertThat(sprites.contains(material.name().toLowerCase(Locale.ROOT))).as(item.name()).isTrue();
+            } else {
+                assertThat(((Node.Stack<?>) node).layers()).as(item.name()).hasSizeGreaterThan(1);
+            }
+            checked++;
+        }
+        assertThat(checked).isGreaterThan(1000);
+    }
+
+    @Test
+    void singleKitAndOneMissingLevelUseSingular() {
+        var kit = kit("first");
+        kit.setLevelRequired(1);
+        when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
+        open(0);
+        assertThat(lines()).contains("1 kit");
+        click("kit-first");
+        assertThat(lines()).contains("1 more level needed");
     }
 
     private boolean hasKey(String key) {

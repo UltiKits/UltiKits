@@ -221,7 +221,7 @@ public final class KitBrowserGui {
                 return p.canvas.build();
             });
         }
-        var plain = Choice.<Object>builder(title).theme(Theme.DARK).addBody(intro);
+        var plain = Choice.<Object>builder(title).theme(Theme.DARK).columns(1).addBody(intro);
         if (pages > 1) plain.addBody(counter(index, pages));
         var cards = new ArrayList<KitCard>();
         for (var kit : kits.subList(index * size, Math.min(kits.size(), (index + 1) * size))) {
@@ -231,7 +231,7 @@ public final class KitBrowserGui {
             var status = status(kit);
             var summary = label("kits.gui.summary", Arg.text("kit", name), Arg.text("price", price(offer)),
                     Arg.text("status", status.text));
-            plain.option(action, summary);
+            plain.option(new ChoiceOption<>(action, name, summary));
             Material icon = material(kit.getIcon());
             Text tag = kit.isFree() ? clean(label("kits.panel.free")) : clean(Text.plain(KitPrice.format(offer.price)));
             cards.add(new KitCard(icon, clean(name), tag, kit.isFree(), clean(status.text), status.tone,
@@ -241,7 +241,9 @@ public final class KitBrowserGui {
         if (index + 1 < pages) plain.option(new Browse(index + 1), label("kits.gui.next_page"));
         return KitPanel.page(title, plain.build(), scope -> {
             var p = new KitPanel<Object>(scope, 288, 162);
-            p.header(Material.NETHER_STAR, title, clean(label("kits.panel.count", Arg.number("count", kits.size()))), title);
+            var count = Arg.number("count", kits.size());
+            p.header(Material.NETHER_STAR, title, clean(kits.size() == 1
+                    ? label("kits.panel.count_one", count) : label("kits.panel.count", count)), title);
             for (int i = 0; i < cards.size(); i++) card(p, cards.get(i), i, cards.size() == 1 ? 288 : 142);
             p.canvas.at(3, 144, p.line(clean(label("kits.panel.select")), 170, BODY, MUTED, false));
             p.pages(144, index, pages, clean(label("kits.gui.previous_page")), clean(label("kits.gui.next_page")), Browse::new);
@@ -253,7 +255,6 @@ public final class KitBrowserGui {
         Material icon = Material.matchMaterial(configured);
         if (icon == null || !icon.isItem() || icon.isAir()) return Material.BUNDLE;
         return switch (icon) {
-            case CHEST -> Material.BUNDLE;
             case GRASS_BLOCK -> Material.OAK_SAPLING;
             default -> icon;
         };
@@ -382,9 +383,10 @@ public final class KitBrowserGui {
             Material icon = material(kit.getIcon());
             p.header(icon, clean(name), clean(cost), hint(name));
             if (gauge) {
+                var gap = Arg.number("level", required - level);
                 p.locked(icon, level, required, clean(stateLine), clean(need),
                         clean(label("kits.panel.current", Arg.number("level", level))),
-                        clean(label("kits.panel.missing", Arg.number("level", required-level))));
+                        clean(required - level == 1 ? label("kits.panel.missing_one", gap) : label("kits.panel.missing", gap)));
                 if (offset == 0) p.drawText(11, 108, clean(label("kits.gui.no_items")), SMALL, MUTED, false);
             } else {
                 p.canvas.at(4, 36, Node.hover(clean(stateLine), hint(stateLine),

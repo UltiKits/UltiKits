@@ -177,7 +177,9 @@ public class KitCommands extends BaseCommandExecutor {
     public void onReload(@CmdSender CommandSender sender) {
         if (!refusedAsAdmin(sender)) {
             kitService.reload();
-            send(sender, "kits.reload.success", Arg.number("count", kitService.getAllKits().size()));
+            int count = kitService.getAllKits().size();
+            if (count == 1) send(sender, "kits.reload.success_one", Arg.number("count", count));
+            else send(sender, "kits.reload.success", Arg.number("count", count));
         }
     }
 

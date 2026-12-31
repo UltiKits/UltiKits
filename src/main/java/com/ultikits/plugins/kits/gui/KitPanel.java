@@ -101,7 +101,7 @@ final class KitPanel<A> {
         if (end >= 185 && scope.width(title, TITLE, true) <= 80) canvas.at(108, 0, (Node<A>) LANDSCAPE);
         rect(1, 25, 286, 1, ACCENT);
         rect(1, 24, 38, 1, ACCENT);
-        canvas.at(6, 5, Node.icon(UiIcon.item(icon), 16));
+        canvas.at(6, 5, KitIcons.draw(icon));
         int room = end - 32;
         var size = scope.width(title, TITLE, true) <= room ? TITLE : SMALL;
         var name = line(title, Math.min(room, Math.max(1, scope.width(title, size, true))), size, WHITE, true);
@@ -112,7 +112,7 @@ final class KitPanel<A> {
     void slot(int x, int y, Material icon) {
         tile(x, y, 22, 22, 0x0d1120);
         rect(x+2, y+21, 18, 1, 0x4d5970);
-        canvas.at(x+3, y+3, Node.icon(UiIcon.item(icon), 16));
+        canvas.at(x+3, y+3, KitIcons.draw(icon));
     }
 
     void button(int x, int y, int w, Text text, A action, String key) {
@@ -172,7 +172,7 @@ final class KitPanel<A> {
         c.rect(25, 11, 1, 5, ACCENT);
         c.rect(65, 18, 2, 2, GOLD);
         c.rect(71, 7, 1, 1, WHITE);
-        c.canvas.at(39, 6, Node.icon(UiIcon.item(icon), 16));
+        c.canvas.at(39, 6, KitIcons.draw(icon));
         c.center(47, 30, 89, name, scope.width(name, BODY, true) <= 89 ? BODY : SMALL, WHITE, true);
         if (effect != null) c.center(47, 48, 84, effect, SMALL, MUTED, false);
         canvas.at(i*97, y, Node.hover(name, hint, c.canvas.build()));
