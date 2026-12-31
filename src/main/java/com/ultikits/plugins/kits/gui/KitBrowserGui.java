@@ -28,7 +28,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static com.ultikits.ultitools.ui.layout.Node.*;
+import static com.ultikits.ultitools.ui.layout.FontSize.*;
+import static com.ultikits.plugins.kits.gui.KitPanel.*;
 
 public final class KitBrowserGui {
     private final UiService ui;
@@ -57,7 +58,11 @@ public final class KitBrowserGui {
     record Browse(int index) {}
     record Details(int index, Offer offer, int part) {}
     record Claim(Offer offer) {}
-    record State(int index, Offer offer, int part, boolean confirming, List<Text> feedback) {
+    record ResultPage(int page) {}
+    record State(int index, Offer offer, int part, boolean confirming, List<Text> feedback, int resultPage) {
+        State(int index, Offer offer, int part, boolean confirming, List<Text> feedback) {
+            this(index, offer, part, confirming, feedback, 0);
+        }
         static State list(int index) { return new State(index, null, 0, false, List.of()); }
     }
 
@@ -66,19 +71,81 @@ public final class KitBrowserGui {
     }
 
     UiIntent<?> view(State state) {
-        if (!state.feedback.isEmpty()) {
-            return Notice.builder(clean(label("kits.gui.title"))).theme(Theme.DARK).body(state.feedback.stream().map(this::clean).toList()).build();
-        }
+        if (!state.feedback.isEmpty()) return result(state.feedback, state.resultPage);
         if (state.offer == null) return list(state.index);
         KitDefinition kit = kitService.getKit(state.offer.id);
-        if (kit == null) return Notice.builder(clean(label("kits.gui.title"))).theme(Theme.DARK)
-                .addBody(clean(label("kits.kit.not_found", Arg.string("kit", state.offer.id)))).build();
-        if (state.confirming) {
-            return Confirm.builder(clean(label("kits.gui.confirm"))).theme(Theme.DARK)
-                    .addBody(clean(KitMessages.name(messages, kit, false)))
-                    .addBody(clean(price(state.offer))).yesTone(Tone.DANGER).build();
-        }
+        if (kit == null) return result(List.of(label("kits.kit.not_found", Arg.string("kit", state.offer.id))), state.resultPage);
+        if (state.confirming) return purchase(state.offer, kit);
         return detail(state, kit);
+    }
+
+    private Layout<Object> result(List<Text> feedback, int requested) {
+        Text title = clean(label("kits.gui.title"));
+        var body = feedback.stream().map(this::clean).toList();
+        var plain = Notice.builder(title).theme(Theme.DARK).body(body).build();
+        return KitPanel.page(title, plain, scope -> {
+            var rows = new ArrayList<Entry>();
+            body.forEach(text -> wrap(scope, rows, text, BODY));
+            int pages = Math.max(1, Math.ceilDiv(rows.size(), 9));
+            int page = Math.clamp(requested, 0, pages-1);
+            var visible = rows.subList(page*9, Math.min(rows.size(), page*9+9));
+            int cardHeight = Math.min(93, 45 + Math.max(0, visible.size()-2)*9);
+            int height = pages > 1 ? 162 : Math.min(162, 108 + Math.max(0, visible.size()-2)*9);
+            var p = new KitPanel<Object>(scope, 288, height);
+            p.header(Material.NETHER_STAR, title, Text.plain(""), title);
+            p.tile(0, 31, 288, cardHeight, CARD);
+            for (int i = 0; i < visible.size(); i++) {
+                p.canvas.at(6, 36+i*9, Node.<Object>text(visible.get(i).text).size(BODY).color(WHITE));
+            }
+            p.pages(130, page, pages, clean(label("kits.gui.previous_page")), clean(label("kits.gui.next_page")), ResultPage::new);
+            p.button(0, height-18, 288, clean(label("kits.panel.ok")), Ack.ACK, "ack");
+            return p.canvas.build();
+        });
+    }
+
+    private UiIntent<?> purchase(Offer offer, KitDefinition kit) {
+        Text title = clean(label("kits.gui.confirm"));
+        Text name = clean(KitMessages.name(messages, kit, false));
+        String amount = KitPrice.format(offer.price);
+        Text price = clean(label("kits.gui.price_line", Arg.string("price", amount)));
+        Text cancel = clean(label("kits.panel.cancel"));
+        Text pay = clean(label("kits.panel.pay", Arg.string("price", amount)));
+        var plain = Choice.<Object>builder(title).theme(Theme.DARK).addBody(name).addBody(price)
+                .option(false, cancel).option(true, pay).cancel(clean(label("kits.panel.leave"))).build();
+        // A plain dialog can scroll when a custom kit or currency cannot fit nine small lines.
+        if (plain(name).length() + amount.length() > 180) return plain;
+        Text panelPrice = plain(name).length() + plain(price).length() > 180 ? Text.plain(amount) : price;
+        return KitPanel.page(title, plain, scope -> {
+            boolean wide = scope.width(name, TITLE, true) + scope.width(panelPrice, TITLE, true) > 222;
+            var p = new KitPanel<Object>(scope, 288, wide ? 162 : 108);
+            p.header(Material.NETHER_STAR, title, clean(label("kits.panel.paid")), title);
+            p.tile(0, 31, 288, wide ? 99 : 45, CARD);
+            p.slot(10, 42, material(kit.getIcon()));
+            if (wide) {
+                int y = 36;
+                for (Text value : List.of(name, panelPrice)) {
+                    StringBuilder line = new StringBuilder();
+                    for (int cp : scope.plain(value).codePoints().toArray()) {
+                        if (scope.width(Text.plain(line.toString() + Character.toString(cp)), SMALL, false) > 238) {
+                            p.drawText(41, y, Text.plain(line.toString()), SMALL, WHITE, false);
+                            y += 9;
+                            line.setLength(0);
+                        }
+                        line.appendCodePoint(cp);
+                    }
+                    p.drawText(41, y, Text.plain(line.toString()), SMALL, value == panelPrice ? GOLD : WHITE, false);
+                    y += 9;
+                }
+            } else {
+                p.drawText(41, 45, name, TITLE, WHITE, true);
+                p.right(272, 45, 231, panelPrice, TITLE, GOLD, true);
+            }
+            p.drawText(41, wide ? 117 : 63, clean(label("kits.panel.charge")), SMALL, MUTED, false);
+            p.button(0, wide ? 144 : 90, 141, cancel, false, "cancel-" + offer.id);
+            Text action = scope.width(pay, SMALL, true) <= 135 ? pay : clean(label("kits.panel.pay_short"));
+            p.button(147, wide ? 144 : 90, 141, action, true, "pay-" + offer.id);
+            return p.canvas.build();
+        });
     }
 
     Optional<State> act(State state, Object action) {
@@ -86,6 +153,9 @@ public final class KitBrowserGui {
         if (player.isDead() || !world.equals(player.getWorld().getUID())) return refuse(label("kits.gui.interrupted"));
         if (!config.isEnabled()) return refuse(label("kits.disabled"));
         if (!player.hasPermission("ultikits.kits.use")) return refuse(label("kits.claim.no_permission"));
+        if (action instanceof ResultPage(int page)) {
+            return UiPage.next(new State(state.index, state.offer, state.part, state.confirming, state.feedback, page));
+        }
         if (action instanceof Browse(int index)) return UiPage.next(State.list(index));
         if (action == Ack.ACK && state.offer == null) return UiPage.end();
         Offer offer = action instanceof Details details ? details.offer : state.offer;
@@ -141,11 +211,19 @@ public final class KitBrowserGui {
         int index = Math.clamp(requested, 0, pages - 1);
         Text title = clean(label("kits.gui.title"));
         Text intro = label("kits.gui.choose", Arg.number("count", kits.size()));
-        var layout = Layout.<Object>builder(title).theme(Theme.DARK);
-        if (kits.isEmpty()) return layout.root(EmptyState.<Object>builder(clean(label("kits.gui.empty"))).build()).build();
-        var plain = Choice.<Object>builder(title).theme(Theme.DARK).addBody(intro);
+        if (kits.isEmpty()) {
+            Text empty = clean(label("kits.gui.empty"));
+            return KitPanel.page(title, Notice.builder(title).theme(Theme.DARK).addBody(empty).build(), scope -> {
+                var p = new KitPanel<Object>(scope, 288, 108);
+                p.header(Material.NETHER_STAR, title, clean(label("kits.panel.count", Arg.number("count", 0))), title);
+                p.slot(133, 43, Material.BUNDLE);
+                p.center(144, 81, 276, empty, BODY, MUTED, false);
+                return p.canvas.build();
+            });
+        }
+        var plain = Choice.<Object>builder(title).theme(Theme.DARK).columns(1).addBody(intro);
         if (pages > 1) plain.addBody(counter(index, pages));
-        var cards = new ArrayList<Node<Object>>();
+        var cards = new ArrayList<KitCard>();
         for (var kit : kits.subList(index * size, Math.min(kits.size(), (index + 1) * size))) {
             var offer = new Offer(kit.getName(), kit.getPrice(), kit.getItems());
             var action = new Details(index, offer, 0);
@@ -153,30 +231,37 @@ public final class KitBrowserGui {
             var status = status(kit);
             var summary = label("kits.gui.summary", Arg.text("kit", name), Arg.text("price", price(offer)),
                     Arg.text("status", status.text));
-            plain.option(action, summary);
+            plain.option(new ChoiceOption<>(action, name, summary));
             Material icon = material(kit.getIcon());
-            var style = Style.builder().padding(1).fill(Theme.DARK.surface()).border(Theme.DARK.border()).build();
-            Node<Object> card = box(style, row(2, icon(UiIcon.item(icon), 16),
-                    fill(column(0, line(name), Badge.of(clean(status.text), status.tone)))));
-            cards.add(target(clean(summary), (Object) action, card).key("kit-" + offer.id).hint(hint(summary)));
+            Text tag = kit.isFree() ? clean(label("kits.panel.free")) : clean(Text.plain(KitPrice.format(offer.price)));
+            cards.add(new KitCard(icon, clean(name), tag, kit.isFree(), clean(status.text), status.tone,
+                    clean(summary), hint(summary), action));
         }
         if (index > 0) plain.option(new Browse(index - 1), label("kits.gui.previous_page"));
         if (index + 1 < pages) plain.option(new Browse(index + 1), label("kits.gui.next_page"));
-        if (pages > 1) layout.footer(Controls.pages(index + 1, pages, n -> new Browse(n - 1)));
-        return layout.root(column(2, line(intro), grid(2, 2, cards))).fallback(plain.build()).build();
+        return KitPanel.page(title, plain.build(), scope -> {
+            var p = new KitPanel<Object>(scope, 288, 162);
+            var count = Arg.number("count", kits.size());
+            p.header(Material.NETHER_STAR, title, clean(kits.size() == 1
+                    ? label("kits.panel.count_one", count) : label("kits.panel.count", count)), title);
+            for (int i = 0; i < cards.size(); i++) card(p, cards.get(i), i, cards.size() == 1 ? 288 : 142);
+            p.canvas.at(3, 144, p.line(clean(label("kits.panel.select")), 170, BODY, MUTED, false));
+            p.pages(144, index, pages, clean(label("kits.gui.previous_page")), clean(label("kits.gui.next_page")), Browse::new);
+            return p.canvas.build();
+        });
     }
 
     static Material material(String configured) {
         Material icon = Material.matchMaterial(configured);
         if (icon == null || !icon.isItem() || icon.isAir()) return Material.BUNDLE;
         return switch (icon) {
-            case CHEST -> Material.BUNDLE;
             case GRASS_BLOCK -> Material.OAK_SAPLING;
             default -> icon;
         };
     }
 
-    private record Entry(Text text, Material icon, Text original) {
+    private record Entry(Text text, Material icon, Text original, Text effect) {
+        Entry(Text text, Material icon, Text original) { this(text, icon, original, null); }
         Entry(Text text, Material icon) { this(text, icon, text); }
     }
 
@@ -203,76 +288,125 @@ public final class KitBrowserGui {
         }
         String suffix = details.isEmpty() ? "" : " (" + String.join(", ", details) + ")";
         var count = Arg.number("amount", item.getAmount());
-        return new Entry(label("kits.gui.stack", Arg.component("item", panel.append(Component.text(suffix))), count),
-                material(type.name()), label("kits.gui.stack", Arg.component("item", nativeName.append(Component.text(suffix))), count));
+        return new Entry(label("kits.gui.stack", Arg.component("item", panel), count),
+                material(type.name()), label("kits.gui.stack", Arg.component("item", nativeName.append(Component.text(suffix))), count),
+                details.isEmpty() ? null : Text.plain(String.join(", ", details)));
     }
 
-    private void description(List<Entry> rows, Text original) {
-        String value = plain(original);
-        var breaks = BreakIterator.getLineInstance(player.locale());
+    private static boolean closingPunctuation(int cp) {
+        return switch (Character.getType(cp)) {
+            case Character.END_PUNCTUATION, Character.FINAL_QUOTE_PUNCTUATION -> true;
+            case Character.OTHER_PUNCTUATION -> Character.UnicodeBlock.of(cp) == Character.UnicodeBlock.CJK_SYMBOLS_AND_PUNCTUATION
+                    || Character.UnicodeBlock.of(cp) == Character.UnicodeBlock.HALFWIDTH_AND_FULLWIDTH_FORMS;
+            default -> false;
+        };
+    }
+
+    private void wrap(BuildScope scope, List<Entry> rows, Text original, FontSize size) {
+        String value = plain(original).strip();
+        var breaks = BreakIterator.getLineInstance(scope.locale());
         breaks.setText(value);
-        int start = 0, width = 0;
-        for (int from = breaks.first(), end = breaks.next(); end != BreakIterator.DONE; from = end, end = breaks.next()) {
-            int token = value.substring(from, end).codePoints().map(c -> c < 128 ? 7 : 9).sum();
-            if (width > 0 && width + token > 270) {
-                rows.add(new Entry(Text.plain(value.substring(start, from).stripTrailing()), null, original));
-                start = from;
-                width = 0;
+        for (int start = 0; start < value.length();) {
+            int end = start;
+            while (end < value.length()) {
+                int next = value.offsetByCodePoints(end, 1);
+                if (end > start && scope.width(Text.plain(value.substring(start, next)), size, false) > 276) break;
+                end = next;
             }
-            width += token;
+            if (end < value.length()) {
+                int boundary = breaks.preceding(end + 1);
+                if (boundary > start) end = boundary;
+                while (value.offsetByCodePoints(end, -1) > start && closingPunctuation(value.codePointAt(end)))
+                    end = value.offsetByCodePoints(end, -1);
+            }
+            rows.add(new Entry(Text.plain(size == BODY ? value.substring(start, end) : value.substring(start, end).stripTrailing()), null, original));
+            start = end;
         }
-        rows.add(new Entry(Text.plain(value.substring(start)), null, original));
     }
 
     private Layout<Object> detail(State state, KitDefinition kit) {
-        var rows = new ArrayList<Entry>();
-        if (kit.hasLevelRequirement()) rows.add(new Entry(label("kits.gui.level_line", Arg.number("level", kit.getLevelRequired())), null));
-        if (kit.hasPermission()) rows.add(new Entry(label("kits.gui.permission", Arg.string("permission", kit.getPermission())), null));
-        rows.add(new Entry(kit.isOneTime() ? label("kits.gui.once")
-                : label("kits.gui.duration", Arg.number("seconds", kit.getCooldown())), null));
-        KitMessages.description(messages, kit).forEach(t -> description(rows, t));
+        var requirements = new ArrayList<Entry>();
+        int required = kit.getLevelRequired(), level = player.getLevel();
+        boolean locked = kit.hasLevelRequirement() && level < required;
+        Text need = label("kits.gui.level_line", Arg.number("level", required));
+        if (kit.hasLevelRequirement()) requirements.add(new Entry(need, null));
+        if (kit.hasPermission()) requirements.add(new Entry(label("kits.gui.permission", Arg.string("permission", kit.getPermission())), null));
+        Text cooldown = kit.isOneTime() ? label("kits.gui.once")
+                : label("kits.gui.duration", Arg.number("seconds", kit.getCooldown()));
+        var descriptions = KitMessages.description(messages, kit);
+        var stacks = new ArrayList<Entry>();
         ItemStack[] items = kitService.readItems(kit);
-        int before = rows.size();
         if (items != null) for (var item : items) {
-            if (item == null || item.getType().isAir()) continue;
-            rows.add(stack(item));
+            if (item != null && !item.getType().isAir()) stacks.add(stack(item));
         }
-        if (rows.size() == before) rows.add(new Entry(label("kits.gui.no_items"), null));
-        int pages = Math.ceilDiv(rows.size(), 4);
-        int part = Math.clamp(state.part, 0, pages - 1);
         Text title = clean(label("kits.gui.title"));
-        var plain = Choice.<Object>builder(title).theme(Theme.DARK);
-        var body = new ArrayList<Node<Object>>();
-        for (Text t : List.of(KitMessages.name(messages, kit, false), price(state.offer),
-                label("kits.gui.status_line", Arg.text("status", status(kit).text)))) {
-            plain.addBody(t);
-            body.add(hover(clean(t), hint(t), line(t)));
-        }
-        Text previous = null;
-        for (var entry : rows.subList(part * 4, Math.min(rows.size(), part * 4 + 4))) {
-            if (previous != entry.original) plain.addBody(entry.original);
-            previous = entry.original;
-            Node<Object> content = line(entry.text);
-            if (entry.icon != null) content = row(2, icon(UiIcon.item(entry.icon), 8), fill(content));
-            body.add(hover(clean(entry.text), hint(entry.original), content));
-        }
+        Text name = KitMessages.name(messages, kit, false);
+        Text cost = price(state.offer);
+        var status = status(kit);
+        Text stateLine = label("kits.gui.status_line", Arg.text("status", status.text));
+        var body = new ArrayList<>(requirements);
+        body.add(new Entry(cooldown, null));
+        descriptions.forEach(t -> body.add(new Entry(t, null)));
+        if (stacks.isEmpty()) body.add(new Entry(label("kits.gui.no_items"), null));
+        body.addAll(stacks);
+        int plainPages = Math.ceilDiv(body.size(), 4);
+        int plainPart = Math.clamp(state.part, 0, plainPages-1);
+        var plain = Choice.<Object>builder(title).theme(Theme.DARK).addBody(name).addBody(cost).addBody(stateLine);
+        body.subList(plainPart*4, Math.min(body.size(), plainPart*4+4)).forEach(e -> plain.addBody(e.original));
         var back = new Browse(state.index);
         var claim = new Claim(state.offer);
         var backText = clean(label("kits.gui.back"));
         var claimText = clean(label("kits.gui.claim"));
         plain.option(back, backText);
-        if (pages > 1) {
-            plain.addBody(counter(part, pages));
-            if (part > 0) plain.option(new Details(state.index, state.offer, part - 1), label("kits.gui.previous_page"));
-            if (part + 1 < pages) plain.option(new Details(state.index, state.offer, part + 1), label("kits.gui.next_page"));
-            body.add(Controls.<Object>pages(part + 1, pages, n -> new Details(state.index, state.offer, n - 1))
-                    .key("contents-" + state.offer.id));
+        if (plainPages > 1) {
+            plain.addBody(counter(plainPart, plainPages));
+            if (plainPart > 0) plain.option(new Details(state.index, state.offer, plainPart-1), label("kits.gui.previous_page"));
+            if (plainPart+1 < plainPages) plain.option(new Details(state.index, state.offer, plainPart+1), label("kits.gui.next_page"));
         }
         plain.option(claim, claimText);
-        return Layout.<Object>builder(title).theme(Theme.DARK).root(column(1, body)).footer(grid(2, 4,
-                Controls.<Object>button(backText, back).key("back-" + state.offer.id),
-                Controls.<Object>button(claimText, claim, Tone.SUCCESS).key("claim-" + state.offer.id)))
-                .fallback(plain.build()).build();
+        return KitPanel.page(title, plain.build(), scope -> {
+            var rows = new ArrayList<>(requirements);
+            descriptions.forEach(t -> wrap(scope, rows, t, SMALL));
+            if (stacks.isEmpty()) rows.add(new Entry(label("kits.gui.no_items"), null));
+            int introPages = stacks.isEmpty() ? 0 : Math.ceilDiv(Math.max(0, rows.size()-2), 3);
+            int offset = locked && (!stacks.isEmpty() || rows.size() > 2) ? 1 : 0;
+            int pages = offset + introPages + (stacks.isEmpty() ? Math.ceilDiv(rows.size(), 3) : Math.ceilDiv(stacks.size(), 3));
+            int part = Math.clamp(state.part, 0, pages-1);
+            int start = Math.max(0, part-offset) * 3;
+            boolean gauge = locked && part == 0;
+            int end = Math.min(rows.size(), start + (stacks.isEmpty() || part-offset < introPages ? 3 : 2));
+            var notes = rows.subList(Math.min(start, rows.size()), end);
+            int first = (part-offset-introPages)*3;
+            var visible = first < 0 || stacks.isEmpty() ? List.<Entry>of() : stacks.subList(first, Math.min(first+3, stacks.size()));
+            int y = pages > 1 || notes.size() > 1 ? 144 : 126;
+            var p = new KitPanel<Object>(scope, 288, y+18);
+            Material icon = material(kit.getIcon());
+            p.header(icon, clean(name), clean(cost), hint(name));
+            if (gauge) {
+                var gap = Arg.number("level", required - level);
+                p.locked(icon, level, required, clean(stateLine), clean(need),
+                        clean(label("kits.panel.current", Arg.number("level", level))),
+                        clean(required - level == 1 ? label("kits.panel.missing_one", gap) : label("kits.panel.missing", gap)));
+                if (offset == 0) p.drawText(11, 108, clean(label("kits.gui.no_items")), SMALL, MUTED, false);
+            } else {
+                p.canvas.at(4, 36, Node.hover(clean(stateLine), hint(stateLine),
+                        p.line(clean(stateLine), 170, BODY, status.tone == Tone.SUCCESS ? GREEN : GOLD, true)));
+                p.right(283, 36, 105, clean(cooldown), SMALL, MUTED, false);
+                for (int i = 0; i < notes.size(); i++) {
+                    var e = notes.get(i);
+                    p.canvas.at(4, 45+i*9, Node.hover(clean(e.text), hint(e.original), p.line(clean(e.text), 280, SMALL, MUTED, false)));
+                }
+                for (int i = 0; i < visible.size(); i++) {
+                    var e = visible.get(i);
+                    p.item(i, notes.isEmpty() ? 51 : 46+notes.size()*9, e.icon, clean(e.text), e.effect, hint(e.original));
+                }
+            }
+            p.pages(130, part, pages, clean(label("kits.gui.previous_page")), clean(label("kits.gui.next_page")),
+                    n -> new Details(state.index, state.offer, n));
+            p.button(0, y, 105, backText, back, "back-" + state.offer.id);
+            p.button(110, y, 178, claimText, locked ? null : claim, "claim-" + state.offer.id);
+            return p.canvas.build();
+        });
     }
 
     // The packed renderer checks decorations on hover text too. Keep colors and native translations.
@@ -292,10 +426,6 @@ public final class KitBrowserGui {
 
     private Text clean(Text text) {
         return Text.plain(plain(text));
-    }
-
-    private Node<Object> line(Text text) {
-        return Node.text(clean(text)).size(FontSize.SMALL).overflow(Node.Overflow.ELLIPSIS);
     }
 
     private Text counter(int index, int pages) {

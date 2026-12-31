@@ -27,7 +27,7 @@ class UltiKitsServerIT {
         assertThat(server.console("kits help")).contains("/kits claim <name>", "/kits list", "/kits edit <name>",
                 "/kits create <name>", "/kits delete <name>", "/kits reload");
         assertThat(server.console("kit list")).contains("starter");
-        assertThat(server.console("kits reload")).containsAnyOf("Reloaded 1 kits", "已重新加载 1 个礼包");
+        assertThat(server.console("kits reload")).containsAnyOf("Reloaded 1 kit", "已重新加载 1 个礼包");
         assertThat(server.console("kits")).containsAnyOf("This command can only be performed in GAME!", "只有游戏内可以执行这个指令！");
         assertThat(server.console("kitspaperprobe")).isEqualTo("KitsProbe scheduled");
         String log = awaitProbe(server, "end " + PLAYER_COMMANDS.getLast());
