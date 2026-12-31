@@ -233,7 +233,7 @@ public final class KitBrowserGui {
                     Arg.text("status", status.text));
             Text plainName = clean(name);
             Text plainSummary = clean(summary);
-            plain.option(new ChoiceOption<>(action, dialogName(name), plainSummary));
+            plain.option(new ChoiceOption<>(action, dialogName(name), summary));
             Material icon = material(kit.getIcon());
             Text tag = kit.isFree() ? clean(label("kits.panel.free")) : clean(Text.plain(KitPrice.format(offer.price)));
             cards.add(new KitCard(icon, plainName, tag, kit.isFree(), clean(status.text), status.tone,

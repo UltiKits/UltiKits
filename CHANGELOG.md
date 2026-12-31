@@ -11,8 +11,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Administrators, Save and Cancel have switched places in `/kits edit` — **Cancel is now at the bottom left (45) and Save at the bottom right (53)**.
   管理员请注意，`/kits edit` 的保存和取消已对调，**左下角（45）是取消，右下角（53）是保存**。
-- Editor titles now use dark blue and long names remain available in full on the center book. Plain kit lists and details use white text by default and keep custom kit name colors.
-  编辑器标题改为深蓝色，长名称可在底栏中央的书上查看全文。普通礼包列表和详情默认使用白字，保留自定义礼包名的颜色。
+- Editor titles now use dark blue and long names remain available in full on the center book. Plain buttons and detail text default to white. Custom kit names and list tooltips keep their colors.
+  编辑器标题改为深蓝色，长名称可在底栏中央的书上查看全文。普通对话框按钮和详情正文默认使用白字，自定义礼包名和列表悬停提示保留原色。
 
 ## [5.0.0] - 2026-12-31
 

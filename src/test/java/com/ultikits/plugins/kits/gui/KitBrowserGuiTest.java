@@ -419,9 +419,8 @@ class KitBrowserGuiTest {
         assertThat(messages.render(card.label(), player)).isEqualTo(
                 com.ultikits.plugins.kits.text.LegacyConfigText.text(kit.getDisplayName()));
         var summary = messages.render(card.tooltip(), player);
-        assertThat(summary.children()).isEmpty();
-        assertThat(summary.color()).isNull();
-        assertThat(summary.toString()).contains("Dark name", "Free", "Available");
+        assertThat(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacyAmpersand()
+                .serialize(summary)).contains("&0", "Dark\nname", "&aFree", "&aAvailable");
         assertThat(fallback.explicitTheme()).isSameAs(Theme.DARK);
         assertThat(list.footer()).isNull();
         when(kits.getKit("first")).thenReturn(kit);
