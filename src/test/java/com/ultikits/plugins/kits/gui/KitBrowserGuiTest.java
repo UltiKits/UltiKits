@@ -16,7 +16,8 @@ import com.ultikits.ultitools.text.Arg;
 import com.ultikits.ultitools.text.Messages;
 import com.ultikits.ultitools.text.Text;
 import com.ultikits.ultitools.ui.*;
-import com.ultikits.ultitools.ui.layout.Theme;
+import com.ultikits.ultitools.ui.layout.*;
+import com.ultikits.ultitools.testkit.ui.TestLayout;
 import org.bukkit.inventory.ItemStack;
 import com.ultikits.ultitools.testkit.ui.TestDialogs;
 
@@ -179,9 +180,11 @@ class KitBrowserGuiTest {
     void reloadUsesCurrentLevelInRefusal() {
         var displayed = kit("first");
         displayed.setLevelRequired(5);
+        player.setLevel(10);
         when(kits.getAvailableKits(player)).thenReturn(List.of(displayed));
         open(0);
 
+        click("kit-first");
         var current = kit("first");
         current.setLevelRequired(15);
         when(kits.getKit("first")).thenReturn(current);
@@ -222,6 +225,7 @@ class KitBrowserGuiTest {
     void claimsExactlyOnceAndRendersEveryOutcome(KitService.ClaimResult result) {
         var kit = kit("first");
         kit.setLevelRequired(15);
+        player.setLevel(15);
         when(kits.getKit("first")).thenReturn(kit);
         when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
         when(kits.claimKit(player, kit.getName())).thenReturn(result);
@@ -240,8 +244,9 @@ class KitBrowserGuiTest {
             default -> assertion.assertMessage(player, messages.key("kits.claim." + result.name().toLowerCase(Locale.ROOT)));
         }
         assertThat(player.nextComponentMessage()).isNull();
-        assertThat(dialogs.current(player).orElseThrow().body()).isNotEmpty();
-        answer(Ack.ACK);
+        assertThat(lines()).isNotEmpty();
+        assertThat(dialogs.layout(player).orElseThrow().targets()).anyMatch(t -> "ack".equals(t.key()));
+        click("ack");
         assertThat(session.isOpen()).isEqualTo(result != KitService.ClaimResult.SUCCESS);
     }
 
@@ -262,7 +267,7 @@ class KitBrowserGuiTest {
         when(kits.getKit("first")).thenReturn(current);
         when(kits.getAvailableKits(player)).thenReturn(List.of(current));
         when(kits.claimKit(player, "first")).thenReturn(KitService.ClaimResult.SUCCESS);
-        if (original > 0) answer(true); else click("claim-first");
+        if (original > 0) click("pay-first"); else click("claim-first");
         time.advanceTicks(3);
         verify(kits, never()).claimKit(player, "first");
         var assertion = new MessageAssertions(messages);
@@ -301,7 +306,7 @@ class KitBrowserGuiTest {
             assertion.assertMessage(player, messages.key("kits.claim.charged"), Arg.string("price", "100 Coins"));
         }
         assertThat(player.nextComponentMessage()).isNull();
-        answer(Ack.ACK);
+        click("ack");
         assertThat(session.isOpen()).isFalse();
     }
 
@@ -346,6 +351,10 @@ class KitBrowserGuiTest {
         }
         when(kits.getAvailableKits(player)).thenReturn(all);
         open(1);
+        var offer = new KitBrowserGui.Offer("kit8", 3000, "");
+        checkSize("list", KitBrowserGui.State.list(1));
+        checkSize("items", new KitBrowserGui.State(1, offer, 0, false, List.of()));
+        checkSize("pay", new KitBrowserGui.State(1, offer, 0, true, List.of()));
         assertThat(lines()).contains(language.startsWith("zh") ? "礼包列表" : "Kit List");
         assertThat(lines()).contains("2/2");
         assertThat(dialogs.layout(player).orElseThrow().targets().stream()
@@ -407,9 +416,16 @@ class KitBrowserGuiTest {
         when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
         open(0);
         click("kit-first");
-        assertThat(lines()).contains("mountains mountains mountains", "山".repeat(30));
-        click(pager());
-        assertThat(lines()).contains("山".repeat(10));
+        var collected = new java.util.ArrayList<String>();
+        do {
+            for (String row : lines()) {
+                if (row.startsWith("mount") || row.startsWith("山")) collected.add(row);
+            }
+            if (!hasKey("pager.NEXT")) break;
+            click("pager.NEXT");
+        } while (collected.size() < 20);
+        assertThat(collected).allMatch(row -> row.matches("(mountains ?)+|山+"));
+        assertThat(String.join("", collected).replace(" ", "")).isEqualTo("mountains".repeat(6) + "山".repeat(40));
     }
 
     private String pager() {
@@ -445,23 +461,25 @@ class KitBrowserGuiTest {
         open(0);
         click("kit-first");
         click("claim-first");
-        assertThat(dialogs.current(player).orElseThrow().body()).contains("Price: 10.0");
+        assertThat(lines()).contains("Price: 10.0", "Pay 10.0 and claim");
+        assertThat(dialogs.layout(player).orElseThrow().targets().stream().filter(t -> t.clickable()).map(t -> t.key()))
+                .containsExactly("cancel-first", "pay-first");
         switch (stop) {
-            case "no" -> answer(false);
+            case "no" -> click("cancel-first");
             case "escape" -> dialogs.close(player);
             case "dead" -> player.setHealth(0);
             case "offline" -> player.disconnect();
             case "timeout" -> time.advanceTicks(12001);
-            case "permission" -> { player.setOp(false); answer(true); }
-            case "disabled" -> { config.setEnabled(false); answer(true); }
-            case "contents" -> { kit.setItems("replacement"); answer(true); }
+            case "permission" -> { player.setOp(false); click("pay-first"); }
+            case "disabled" -> { config.setEnabled(false); click("pay-first"); }
+            case "contents" -> { kit.setItems("replacement"); click("pay-first"); }
             case "world" -> player.teleport(server.addSimpleWorld("other").getSpawnLocation());
             case "kitPermission" -> {
                 kit.setPermission("test.denied");
                 player.addAttachment(server.getPluginManager().getPlugin("UltiTools"), "test.denied", false);
-                answer(true);
+                click("pay-first");
             }
-            case "removed" -> { when(kits.getKit("first")).thenReturn(null); answer(true); }
+            case "removed" -> { when(kits.getKit("first")).thenReturn(null); click("pay-first"); }
         }
         time.advanceTicks(4);
         verify(kits, never()).claimKit(any(), any());
@@ -483,6 +501,9 @@ class KitBrowserGuiTest {
         var offer = new KitBrowserGui.Offer("first", 10, "");
         answer(new KitBrowserGui.Details(0, offer, 0));
         assertThat(dialogs.current(player).orElseThrow().body()).contains("Price: 10.0");
+        answer(new KitBrowserGui.Claim(offer));
+        assertThat(dialogs.current(player).orElseThrow().body()).contains("first", "Price: 10.0");
+        answer(false);
         answer(new KitBrowserGui.Claim(offer));
         verify(kits, never()).claimKit(any(), any());
         answer(true);
@@ -531,14 +552,74 @@ class KitBrowserGuiTest {
     }
 
     private void claim() {
-        if (dialogs.layout(player).isEmpty()) answer(Ack.ACK);
+        if (hasKey("ack")) click("ack");
         if (dialogs.layout(player).orElseThrow().targets().stream().anyMatch(t -> "kit-first".equals(t.key()))) {
             click("kit-first");
         }
         click("claim-first");
-        if (dialogs.layout(player).isEmpty() && dialogs.current(player).map(d -> d.title().equals("Confirm purchase")).orElse(false)) {
-            answer(true);
+        if (hasKey("pay-first")) {
+            click("pay-first");
         }
+    }
+
+    private boolean hasKey(String key) {
+        return dialogs.layout(player).map(l -> l.targets().stream().anyMatch(t -> key.equals(t.key()))).orElse(false);
+    }
+
+    @Test
+    void readyCardsAndLongPurchaseKeepTheirTargets() {
+        config.setKitsPerPage(8);
+        var all = IntStream.range(0, 9).mapToObj(i -> kit("kit" + i)).toList();
+        all.forEach(k -> k.setDisplayName("W".repeat(16)));
+        when(kits.getAvailableKits(player)).thenReturn(all);
+        open(0);
+        checkSize("ready", KitBrowserGui.State.list(0));
+        assertThat(hasKey("kit-kit7")).isTrue();
+        var selected = all.getFirst();
+        selected.setPrice(10);
+        selected.setDisplayName("W".repeat(100));
+        click("pager.NEXT");
+        click("pager.PREVIOUS");
+        click("kit-kit0");
+        click("claim-kit0");
+        assertThat(String.join("", lines())).contains("W".repeat(100), "Price: 10.0");
+        click("cancel-kit0");
+        verify(kits, never()).claimKit(any(), any());
+    }
+
+    @Test
+    void levelGaugeKeepsPreviewAvailableWithoutClaimTarget() {
+        player.setLevel(12);
+        var kit = kit("Champion");
+        kit.setLevelRequired(30);
+        when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
+        when(kits.readItems(kit)).thenReturn(new ItemStack[]{new ItemStack(Material.DIAMOND)});
+        open(0);
+        click("kit-Champion");
+        checkSize("locked", new KitBrowserGui.State(0, new KitBrowserGui.Offer("Champion", 0, ""), 0, false, List.of()));
+        assertThat(lines()).contains("Level 12", "12 / 30", "18 more levels needed");
+        assertThat(hasKey("claim-Champion")).isFalse();
+        click("pager.NEXT");
+        assertThat(lines()).contains("1 × Diamond", "Level Required: 30");
+        assertThat(hasKey("claim-Champion")).isFalse();
+        verify(kits, never()).claimKit(any(), any());
+    }
+
+    private void checkSize(String page, KitBrowserGui.State state) {
+        var browser = new KitBrowserGui(ui, messages, player, kits, config, clock, 0);
+        var layout = (Layout<?>) browser.view(state);
+        assertThat(layout.noTitle()).isTrue();
+        assertThat(layout.theme()).isSameAs(Theme.DARK);
+        var scope = TestLayout.scope(layout, player.locale(), t -> messages.render(t, player));
+        var root = (Node.Stack<?>) ((UiComponent<?>) layout.root()).build(scope);
+        assertThat(root.width()).isEqualTo(288);
+        assertThat(root.height()).isLessThanOrEqualTo(162);
+        int bytes = new com.google.gson.GsonBuilder()
+                .registerTypeAdapter(Node.class, (com.google.gson.JsonSerializer<Node<?>>)
+                        (node, type, context) -> context.serialize(node, node.getClass()))
+                .create().toJson(root).getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        System.out.println(page + " " + player.locale() + " layout JSON bytes " + bytes);
+        assertThat(bytes).isBetween(2000, 120*1024-1);
     }
 
     private List<String> lines() {

@@ -9,6 +9,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Requires UltiTools-API 7.15.0 or later (previously 7.8.0).
 
+- See prices on kit cards, preview three stacks per panel page and check progress toward a required level. Purchase screens put Cancel before the button showing the amount to pay.
+- 礼包卡片直接显示价格，详情面板每页预览三组物品，等级不足时显示进度。付款页先列取消，再列带金额的支付按钮。
 - Open a kit in `/kits` to inspect its stacks, price, cooldown and requirements. Confirm the displayed price before paying. The optional panel and plain dialog share these checks. The editor is unchanged.
 - `kits_per_page` still accepts 7–28. Values above 8 display 8 kits per page.
 
