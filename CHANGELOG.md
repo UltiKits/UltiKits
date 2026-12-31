@@ -5,18 +5,65 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 本文件记录本项目的所有重要更改，格式基于 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)。
 
-## [Unreleased]
+## [5.0.0] - 2026-12-31
 
-Requires UltiTools-API 7.15.0 or later (previously 7.8.0).
+Requires UltiTools-API 7.15.0 or later (previously 7.8.0). Stop the server, back up your settings, `kits/` and claim records, replace both the UltiTools and UltiKits JARs, then start the server. Upgrading from 4.0.2 or 4.0.3 requires no changes to settings, kit files or claim records. If you use an earlier version, first read the sections newer than your version in this order:
 
-- In the plain list, hover a kit name for its price and status. The panel uses replacement artwork for items without static sprites. Singular translations use `kits.panel.count_one`, `kits.panel.missing_one` and `kits.reload.success_one`.
-- See prices on kit cards, preview three stacks per panel page and check progress toward a required level. Purchase screens put Cancel before the button showing the amount to pay.
-- 礼包卡片直接显示价格，详情面板每页预览三组物品，等级不足时显示进度。付款页先列取消，再列带金额的支付按钮。
-- For custom translations, the panel list uses `kits.panel.count` and `kits.panel.select` in place of `kits.gui.choose`, and `kits.panel.free` for the short free tag. The plain list keeps `kits.gui.choose`. On plain payment screens, `kits.panel.cancel` returns to details and `kits.panel.leave` closes the dialog.
-- Open a kit in `/kits` to inspect its stacks, price, cooldown and requirements. Confirm the displayed price before paying. The optional panel and plain dialog share these checks. The editor is unchanged.
-- `kits_per_page` still accepts 7–28. Values above 8 display 8 kits per page.
+1. [2.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#200---2026-10-21)
+2. [2.1.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#210---2026-11-09)
+3. [3.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#300---2026-12-07)
+4. [4.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#400---2026-12-24)
+5. [4.0.1](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#401---2026-12-25)
+6. [4.0.2](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#402---2026-12-25)
 
-需要 UltiTools-API 7.15.0 或更高版本。打开礼包可查看物品、价格、冷却和领取条件，收费礼包需确认价格。普通对话框和面板执行相同检查，编辑器不变。`kits_per_page` 仍接受 7–28，大于 8 按 8 显示。
+### Kit browser
+
+- Open a kit in `/kits` to check its item stacks, price, cooldown and requirements. In the browser, paid kits charge you only after you confirm the displayed price. Cancel comes before the payment button, which shows the amount. The plain dialog and optional panel run the same checks. The kit editor is unchanged.
+- If your client cannot display dialogs, use `/kits list` to see available kits and `/kits claim <name>` to claim one. The claim command still charges for paid kits without a confirmation screen.
+- In the plain list, hover over a kit name to see its price and status. The panel shows prices on kit cards, previews three item stacks per detail page and shows progress if you are below the required level. Items without a static sprite use substitute artwork.
+- `kits_per_page` still accepts 7–28. Values above 8 show 8 kits per page.
+
+### Optional resource pack
+
+After someone first opens a panel or dialog on the server, players may be asked to download the pack on subsequent joins. Players already online need to reconnect to see the prompt. They can decline and use the plain dialog. To disable the panel, set `mode` under `dialog-panel` to `"off"` in `plugins/UltiTools/config.yml`. Framework upgrades do not add this section to existing files. Add it if missing, then run `/ul reload`.
+
+### Custom translations
+
+5.0.0 adds 28 translation keys and removes none. Here are some of the new keys.
+
+- The panel list uses `kits.panel.count` and `kits.panel.select`, with `kits.panel.free` for the short free label. The plain list uses `kits.gui.choose`.
+- On the plain payment screen, `kits.panel.cancel` returns to kit details and `kits.panel.leave` closes the dialog.
+- Singular forms use `kits.panel.count_one`, `kits.panel.missing_one` and `kits.reload.success_one`.
+
+### 升级说明
+
+UltiTools-API 最低版本从 7.8.0 提升至 7.15.0。请先停服，备份配置、`kits/` 和领取记录，再替换 UltiTools 和 UltiKits 的两个 JAR，最后启动服务器。从 4.0.2 或 4.0.3 升级无需修改配置、礼包文件或领取记录。从更早的版本升级时，请先按以下顺序阅读比当前版本新的章节。
+
+1. [2.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#200---2026-10-21)
+2. [2.1.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#210---2026-11-09)
+3. [3.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#300---2026-12-07)
+4. [4.0.0](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#400---2026-12-24)
+5. [4.0.1](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#401---2026-12-25)
+6. [4.0.2](https://github.com/UltiKits/UltiKits/blob/v4.0.3/CHANGELOG.md#402---2026-12-25)
+
+### 礼包浏览
+
+- 在 `/kits` 中打开礼包即可查看物品、价格、冷却时间和领取条件。付费礼包要确认页面显示的价格后才会扣款。付款页先列出取消按钮，再列出标有金额的支付按钮。普通对话框和可选面板执行相同的检查。礼包编辑器不变。
+- 如果客户端无法显示对话框，可以用 `/kits list` 查看可用礼包，用 `/kits claim <名字>` 领取。用命令领取付费礼包时仍会直接扣款，没有确认页。
+- 在普通列表中，将鼠标悬停在礼包名称上即可查看价格和状态。面板的礼包卡片直接显示价格，详情页每页预览三组物品，等级不足时显示进度。没有静态图标的物品使用替代图案。
+- `kits_per_page` 仍接受 7–28，大于 8 时每页显示 8 个礼包。
+
+### 可选材质包
+
+服务器上第一次有人打开面板或对话框后，玩家再进服时才可能收到下载材质包的询问。当时在线的玩家需要重新进服才能看到提示。拒绝后仍可使用普通对话框。要关闭面板，请在 `plugins/UltiTools/config.yml` 中将 `dialog-panel` 下的 `mode` 设为 `"off"`。框架升级不会自动在已有配置中添加这一节。若缺少这一节，请手动添加，改完执行 `/ul reload`。
+
+### 自定义翻译
+
+5.0.0 新增了 28 个翻译键，没有删除旧键。以下是部分新增键。
+
+- 面板列表使用 `kits.panel.count` 和 `kits.panel.select`，免费短标签使用 `kits.panel.free`。普通列表使用 `kits.gui.choose`。
+- 普通付款页中，`kits.panel.cancel` 返回礼包详情，`kits.panel.leave` 关闭对话框。
+- 单数形式使用 `kits.panel.count_one`、`kits.panel.missing_one` 和 `kits.reload.success_one`。
 
 ## [4.0.3] - 2026-12-26
 

@@ -9,9 +9,9 @@ UltiTools-API 的独立礼包模块。支持创建、管理和分发物品礼包
 
 **Requires UltiTools-API 7.15.0 or later** (`api-version: 71500`). / 需要 UltiTools-API 7.15.0 或更高版本（`api-version: 71500`）。
 
-Before upgrading, back up `kits/` and claim data. Do not rely on old servers reading items saved on Paper 26.3; restore the pre-upgrade backup if you roll back. Configured kit titles and lore still accept `&` colour codes. For customized translations, find the old text in [the migration table](docs/migration-6x-to-7x.md), then copy the translated value to `plugins/UltiTools/pluginConfig/UltiTools-Kits/messages/<locale>.yml` using its new key and MiniMessage syntax. Neither the old `lang/` entries nor their `%s` arguments are migrated automatically.
+Before upgrading, back up `kits/` and claim data. Do not rely on old servers reading items saved after the upgrade; restore the pre-upgrade backup if you roll back. Configured kit titles and lore still accept `&` colour codes. For customized translations, find the old text in [the migration table](docs/migration-6x-to-7x.md), then copy the translated value to `plugins/UltiTools/pluginConfig/UltiTools-Kits/messages/<locale>.yml` using its new key and MiniMessage syntax. Neither the old `lang/` entries nor their `%s` arguments are migrated automatically.
 
-升级前备份 `kits/` 和领取记录。不要依赖旧 6.x 服务器读取 Paper 26.3 保存的物品；回滚时请用升级前的备份。礼包标题和说明仍接受 `&` 颜色码。若修改过旧翻译，在[迁移对照表](docs/migration-6x-to-7x.md)中找到旧原句，将对应的新键和值放入 `plugins/UltiTools/pluginConfig/UltiTools-Kits/messages/<locale>.yml`，值改用 MiniMessage。旧 `lang/` 条目和其中的 `%s` 不会自动转换。
+升级前备份 `kits/` 和领取记录。不要依赖旧服务器读取升级后保存的物品；回滚时请用升级前的备份。礼包标题和说明仍接受 `&` 颜色码。若修改过旧翻译，在[迁移对照表](docs/migration-6x-to-7x.md)中找到旧原句，将对应的新键和值放入 `plugins/UltiTools/pluginConfig/UltiTools-Kits/messages/<locale>.yml`，值改用 MiniMessage。旧 `lang/` 条目和其中的 `%s` 不会自动转换。
 
 ## Features / 功能
 
