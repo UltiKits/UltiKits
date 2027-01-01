@@ -140,6 +140,7 @@ public class KitServiceImpl implements KitService {
             return;
         }
 
+        Arrays.sort(files, Comparator.comparing(File::getName));
         int loadedCount = 0;
         Map<String, List<File>> filesByKit = new LinkedHashMap<>();
         Map<String, File> loadedFrom = new HashMap<>();
@@ -154,8 +155,7 @@ public class KitServiceImpl implements KitService {
                 loadedCount++;
             }
         }
-        // Loading is unchanged when several files define one kit (the last one listed wins, as
-        // before), but that kit is no longer saved or deleted, so the console names the files.
+        // The last valid file wins. Name all conflicts because saving and deleting are blocked.
         for (Map.Entry<String, List<File>> entry : filesByKit.entrySet()) {
             File loaded = loadedFrom.get(entry.getKey());
             if (entry.getValue().size() > 1 && loaded != null) {
@@ -476,7 +476,7 @@ public class KitServiceImpl implements KitService {
         if (serialized == null) {
             return SaveResult.FAILED;
         }
-        // Two files loading as one kit: writing one leaves the other to win or lose in directory
+        // Two files loading as one kit: writing one leaves the other to win or lose in filename
         // order, and writing both can stop half-way, so nothing is written until one file remains.
         if (!conflictingFiles(kit.getName()).isEmpty()) {
             return SaveResult.FILE_CONFLICT;

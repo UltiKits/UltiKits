@@ -5,6 +5,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 本文件记录本项目的所有重要更改，格式基于 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)。
 
+## [5.1.1] - 2027-01-01
+
+### Fixed
+
+- In `/kits edit`, only plain left or right clicks activate Save and Cancel. Inventory shortcuts leave the editor open with your changes pending.
+- Kits load in case-sensitive filename order on startup and reload. If multiple files define the same kit, the last file that loads successfully wins. For example, `vip.yml` wins over `VIP.yml` when both are valid. Check the console for duplicate kit warnings before upgrading because a different file may take effect than in 5.1.0. Keep only one file per kit to enable editing and deletion.
+
+### 修复
+
+- 在 `/kits edit` 中，只有普通左键或右键点击才能保存或取消。使用背包快捷键时，窗口保持打开，未保存的编辑内容保留。
+- 启动和重载时按文件名升序加载礼包，区分大小写。同一礼包有多个文件时，最后一个成功加载的文件生效。例如，`VIP.yml` 和 `vip.yml` 都有效时，以 `vip.yml` 为准。升级前请查看控制台的礼包重名警告，同一礼包有多个文件时，升级后生效的文件可能与 5.1.0 不同。每个礼包只保留一个文件后才能编辑保存或删除。
+
 ## [5.1.0] - 2027-01-01
 
 Requires UltiTools-API 7.15.0 or later. To upgrade from 5.0.0, stop the server, back up your settings, `kits/` and claim records, replace the UltiKits JAR and restart. No settings, kit files or claim records need conversion. For earlier versions, read the 5.0.0 section first.
