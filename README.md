@@ -70,9 +70,9 @@ Until you save, nobody can claim the kit.
 
 ## Kit Configuration / 礼包配置
 
-Store one YAML file per kit in `kits/`. Startup and reload use case-sensitive filename order. If files define the same kit, the last valid file wins. Resolve duplicates before saving or deleting that kit.
+Store one YAML file per kit in `kits/`. Startup and reload use case-sensitive filename order. New kits appear at the end of the list until the next reload or restart. If files define the same kit, the last valid file wins. Resolve duplicates before saving or deleting that kit.
 
-每个礼包在 `kits/` 下使用一个 YAML 文件。启动和重载时按文件名升序加载，区分大小写。多个文件定义同一礼包时，最后一个有效文件生效。保存或删除该礼包前请先解决文件冲突。
+每个礼包在 `kits/` 下使用一个 YAML 文件。启动和重载时按文件名升序加载，区分大小写。新建的礼包先排在列表末尾，下次重载或重启后才按文件名排列。多个文件定义同一礼包时，最后一个有效文件生效。保存或删除该礼包前请先解决文件冲突。
 
 ```yaml
 displayName: "&a&lStarter Kit"

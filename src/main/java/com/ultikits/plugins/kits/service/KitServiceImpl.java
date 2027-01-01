@@ -476,7 +476,7 @@ public class KitServiceImpl implements KitService {
         if (serialized == null) {
             return SaveResult.FAILED;
         }
-        // Two files loading as one kit: writing one leaves the other to win or lose in directory
+        // Two files loading as one kit: writing one leaves the other to win or lose in filename
         // order, and writing both can stop half-way, so nothing is written until one file remains.
         if (!conflictingFiles(kit.getName()).isEmpty()) {
             return SaveResult.FILE_CONFLICT;

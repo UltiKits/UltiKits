@@ -3049,7 +3049,7 @@ class KitServiceImplTest {
          * A kits folder that cannot be listed gives no way to know which file the kit loads from, so
          * the save fails rather than writing a second file beside the real one - in a folder the
          * server may write to but not list, that second file would win or lose against the stale one
-         * in directory order after the next reload.
+         * in filename order after the next reload.
          */
         @Test
         @DisplayName("a save fails, writing nothing, when the kits folder cannot be listed")
