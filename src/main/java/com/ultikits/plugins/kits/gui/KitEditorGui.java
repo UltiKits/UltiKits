@@ -17,6 +17,7 @@ import com.ultikits.ultitools.text.Messages;
 import com.ultikits.ultitools.text.Text;
 import com.ultikits.ultitools.ui.Ack;
 import com.ultikits.ultitools.ui.BindingMode;
+import com.ultikits.ultitools.ui.ClickKind;
 import com.ultikits.ultitools.ui.ContainerSpec;
 import com.ultikits.ultitools.ui.ContainerSnapshot;
 import com.ultikits.ultitools.ui.ContainerState;
@@ -125,13 +126,21 @@ public class KitEditorGui extends DeclarativeGui {
         return line;
     }
 
+    private static boolean isButtonClick(ClickKind kind) {
+        return kind == ClickKind.LEFT || kind == ClickKind.RIGHT;
+    }
+
     @Override
     public Widget build(BuildContext context) {
         var root = Container.builder().child(ItemSlotArea.builder(container)
                 .count(ITEM_SLOTS).mode(BindingMode.EDITABLE).build());
         var save = ItemSpec.builder(Material.EMERALD).name(label("kits.editor.save"))
                 .lore(List.of(label("kits.editor.save_hint"))).build();
-        root.child(ItemDisplay.builder(save).slot(SAVE_SLOT).onClick(click -> save(click.session())).build());
+        root.child(ItemDisplay.builder(save).slot(SAVE_SLOT).onClick(click -> {
+            if (isButtonClick(click.kind())) {
+                save(click.session());
+            }
+        }).build());
 
         List<Text> lore = new ArrayList<>();
         lore.add(KitMessages.name(messages, kit, true));
@@ -141,7 +150,11 @@ public class KitEditorGui extends DeclarativeGui {
         root.child(ItemDisplay.builder(info).slot(INFO_SLOT).build());
 
         var cancel = ItemSpec.builder(Material.BARRIER).name(label("kits.editor.cancel")).build();
-        root.child(ItemDisplay.builder(cancel).slot(CANCEL_SLOT).onClick(click -> click.session().close()).build());
+        root.child(ItemDisplay.builder(cancel).slot(CANCEL_SLOT).onClick(click -> {
+            if (isButtonClick(click.kind())) {
+                click.session().close();
+            }
+        }).build());
         var glass = ItemSpec.builder(Material.GRAY_STAINED_GLASS_PANE).name(Text.plain(" ")).build();
         for (int slot = ITEM_SLOTS; slot < ITEM_SLOTS + 9; slot++) {
             if (slot != CANCEL_SLOT && slot != INFO_SLOT && slot != SAVE_SLOT) {

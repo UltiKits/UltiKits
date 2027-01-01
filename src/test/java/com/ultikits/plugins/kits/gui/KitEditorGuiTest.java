@@ -24,6 +24,7 @@ import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockbukkit.mockbukkit.ServerMock;
@@ -63,6 +64,45 @@ class KitEditorGuiTest {
     @BeforeEach
     void resetOutcomes() {
         reset(kits);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "NUMBER_KEY,HOTBAR_SWAP", "SHIFT_LEFT,MOVE_TO_OTHER_INVENTORY",
+            "SHIFT_RIGHT,MOVE_TO_OTHER_INVENTORY", "DROP,DROP_ONE_SLOT",
+            "CONTROL_DROP,DROP_ALL_SLOT", "SWAP_OFFHAND,HOTBAR_SWAP",
+            "MIDDLE,CLONE_STACK", "DOUBLE_CLICK,COLLECT_TO_CURSOR"
+    })
+    void shortcutsLeaveBothButtonsIdle(ClickType type, InventoryAction action, ServerMock server) {
+        var kit = fixture();
+        var loan = new ItemStack(Material.EMERALD, 8);
+        when(kits.readItems(any())).thenReturn(new ItemStack[]{loan});
+        when(kits.saveKitItems(eq(kit.getName()), any(ItemStack[].class), isNull()))
+                .thenReturn(KitService.SaveResult.SUCCESS);
+        var player = server.addPlayer();
+        var time = new TestTime(server);
+        var session = new KitEditorGui(ui, scheduler, messages, player, kits, kit, guard).open();
+        time.advanceTicks(1);
+        var view = player.getOpenInventory();
+        click(server, player, 0, ClickType.SHIFT_LEFT, InventoryAction.MOVE_TO_OTHER_INVENTORY);
+        var inventory = Arrays.stream(player.getInventory().getContents())
+                .map(item -> item == null ? null : item.clone()).toArray(ItemStack[]::new);
+        assertThat(inventory).contains(loan);
+        for (int slot : new int[]{53, 45}) {
+            var event = new InventoryClickEvent(view, InventoryType.SlotType.CONTAINER,
+                    slot, type, action, type == ClickType.NUMBER_KEY ? 0 : -1);
+            server.getPluginManager().callEvent(event);
+            time.advanceTicks(3);
+            assertThat(event.isCancelled()).isTrue();
+            verify(kits, never()).saveKitItems(eq(kit.getName()), any(ItemStack[].class), isNull());
+            assertThat(session.isOpen()).isTrue();
+            assertThat(view.getItem(0).isEmpty()).isTrue();
+            assertThat(player.getInventory().getContents()).containsExactly(inventory);
+        }
+        click(server, player, 53, ClickType.RIGHT, InventoryAction.PICKUP_HALF);
+        time.advanceTicks(3);
+        verify(kits).saveKitItems(eq(kit.getName()), any(ItemStack[].class), isNull());
+        assertThat(session.isOpen()).isFalse();
     }
 
     @ParameterizedTest

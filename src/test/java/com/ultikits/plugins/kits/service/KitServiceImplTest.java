@@ -4182,6 +4182,18 @@ class KitServiceImplTest {
             return java.nio.file.Files.readAllBytes(file.toPath());
         }
 
+        @Test
+        void loadsInCaseSensitiveFilenameOrderAcrossReloads() throws Exception {
+            writeKitFile("zulu.yml", "");
+            writeKitFile("alpha.yml", "");
+            writeKitFile("Zulu2.yml", "");
+            writeKitFile("beta.yml", "");
+            service = createService();
+            assertThat(service.getKitNames()).containsExactly("zulu2", "alpha", "beta", "zulu");
+            service.reload();
+            assertThat(service.getKitNames()).containsExactly("zulu2", "alpha", "beta", "zulu");
+        }
+
         private void twoFilesForOneKit() throws IOException {
             upper = writeKitFile("VIP.yml", "upper-items");
             lower = writeKitFile("vip.yml", "lower-items");
@@ -4267,12 +4279,12 @@ class KitServiceImplTest {
 
             KitDefinition loaded = service.getKit("vip");
             assertThat(loaded).isNotNull();
-            String loadedFile = "upper-items".equals(loaded.getItems()) ? "VIP.yml" : "vip.yml";
+            assertThat(loaded.getItems()).isEqualTo("lower-items");
             ArgumentCaptor<String> warning = ArgumentCaptor.forClass(String.class);
             verify(mockLogger, atLeastOnce()).warn(warning.capture());
             assertThat(warning.getAllValues()).containsOnlyOnce(String.format(
                     CatalogueText.text("zh", "kits.log.kit_file_conflict"),
-                    new File(tempDir, "kits").getAbsolutePath(), "vip", "VIP.yml, vip.yml", loadedFile));
+                    new File(tempDir, "kits").getAbsolutePath(), "vip", "VIP.yml, vip.yml", "vip.yml"));
         }
 
         @Test

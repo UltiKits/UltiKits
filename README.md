@@ -47,9 +47,9 @@ file from a backup, or set `items: ""` to start with an empty kit, then run `/ki
 如果礼包保存的 `items` 无法读取，`/kits edit` 不会打开它，礼包文件保持不变。请从备份恢复该文件，或把它改为 `items: ""`
 以从空礼包开始，然后执行 `/kits reload`。
 
-In `/kits edit`, **Cancel** is at the bottom left and **Save** at the bottom right. Hover over the center book for the full kit name and description.
+In `/kits edit`, **Cancel** is at the bottom left and **Save** at the bottom right. Only plain left or right clicks activate these buttons. Hover over the center book for the full kit name and description.
 
-`/kits edit` 底栏左侧为**取消**，右侧为**保存**。悬停在中间的书上可查看礼包全名和描述。
+`/kits edit` 底栏左侧为**取消**，右侧为**保存**。两个按钮只响应普通左键或右键点击。悬停在中间的书上可查看礼包全名和描述。
 
 The editor shows at most 45 item stacks. `/kits edit` does not open a kit that stores more and leaves the kit file
 unchanged; the kit can still be listed and claimed. To change its contents, back up the kit file outside the
@@ -70,7 +70,9 @@ Until you save, nobody can claim the kit.
 
 ## Kit Configuration / 礼包配置
 
-Each kit is a YAML file in the `kits/` folder:
+Store one YAML file per kit in `kits/`. Startup and reload use case-sensitive filename order. If files define the same kit, the last valid file wins. Resolve duplicates before saving or deleting that kit.
+
+每个礼包在 `kits/` 下使用一个 YAML 文件。启动和重载时按文件名升序加载，区分大小写。多个文件定义同一礼包时，最后一个有效文件生效。保存或删除该礼包前请先解决文件冲突。
 
 ```yaml
 displayName: "&a&lStarter Kit"
