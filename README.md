@@ -123,6 +123,11 @@ closes is handled by the server's usual rules, as with any other inventory windo
 管理员打开编辑器时死亡且没有开启 `keepInventory`，编辑器里属于该管理员的物品会并入普通死亡掉落，任何人都能捡起。
 关闭编辑器时仍拿在光标上的物品由服务器按原版规则处理，与其他物品界面相同，不会设为只有该玩家能捡起。
 
+If a player dies and respawns while a slow database is still loading `/kits`, the kit list still opens after the
+respawn. Items and payments are not affected.
+
+数据库较慢、`/kits` 还在读取时，玩家若死亡并重生，礼包列表仍会在重生后打开。物品和扣款不受影响。
+
 Reward commands run one tick after a successful claim. Unloading UltiKits before that tick cancels pending
 reward commands; the claim record, payment, and items already delivered are not rolled back.
 
