@@ -29,7 +29,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Function;
 
@@ -37,6 +39,7 @@ import static com.ultikits.ultitools.ui.layout.FontSize.*;
 import static com.ultikits.plugins.kits.gui.KitPanel.*;
 
 public final class KitBrowserGui {
+    private static final ConcurrentHashMap<UUID, Object> PENDING_OPENS = new ConcurrentHashMap<>();
     private final UiService ui;
     private final Messages messages;
     private final Player player;
@@ -76,23 +79,34 @@ public final class KitBrowserGui {
     }
 
     public CompletionStage<Optional<UiSession<Ack>>> open(Scheduler scheduler) {
-        return load(scheduler, claims -> UiPage.of(State.list(page).withClaims(claims))
+        return load(scheduler, true, claims -> UiPage.of(State.list(page).withClaims(claims))
                 .<Object>view(this::view).onAsync((state, action) -> navigate(scheduler, state, action))
                 .show(ui, player));
     }
 
-    private <T> CompletionStage<Optional<T>> load(Scheduler scheduler, Function<ClaimSnapshot, T> display) {
+    private <T> CompletionStage<Optional<T>> load(Scheduler scheduler, boolean opening, Function<ClaimSnapshot, T> display) {
         UUID id = player.getUniqueId();
         KitService service = kitService;
         var entity = scheduler.entity(player);
         var result = new CompletableFuture<Optional<T>>();
-        scheduler.async().supply(() -> service.loadClaims(id)).whenComplete((claims, error) -> {
+        var read = scheduler.async().supply(() -> service.loadClaims(id));
+        Object request = new Object();
+        if (opening) {
+            PENDING_OPENS.put(id, request);
+            result.whenComplete((value, failure) -> PENDING_OPENS.remove(id, request));
+        }
+        read.whenComplete((claims, error) -> {
+            if (error instanceof CancellationException) {
+                result.complete(Optional.empty());
+                return;
+            }
             if (error != null) System.getLogger(KitBrowserGui.class.getName())
                     .log(System.Logger.Level.ERROR, "Could not load kit claims", error);
             // A retired entity can drop an Executor callback without completing the page action.
             entity.runOrElse(() -> {
                 try {
-                    result.complete(showIfEligible(claims, error, display));
+                    result.complete(opening && PENDING_OPENS.get(id) != request
+                            ? Optional.empty() : showIfEligible(claims, error, display));
                 } catch (RuntimeException failure) {
                     result.completeExceptionally(failure);
                 }
@@ -115,7 +129,7 @@ public final class KitBrowserGui {
         var next = act(state, action);
         // An unsuccessful claim returns to details on acknowledgement. Its old preview is invalid.
         if (next.isPresent() && (action instanceof Browse || action == Ack.ACK && !state.feedback.isEmpty())) {
-            return load(scheduler, next.get()::withClaims);
+            return load(scheduler, false, next.get()::withClaims);
         }
         return CompletableFuture.completedFuture(next);
     }

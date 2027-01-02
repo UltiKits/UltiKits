@@ -628,6 +628,26 @@ class KitBrowserGuiTest {
     }
 
     @Test
+    void onlyLatestPendingOpenCanShowForThisPlayer() {
+        when(kits.getAvailableKits(player)).thenReturn(List.of(kit("first")));
+        var first = new KitBrowserGui(ui, messages, player, kits, config, clock, 0).open(scheduler);
+        var second = new KitBrowserGui(ui, messages, player, kits, config, clock, 0).open(scheduler);
+        var session = time.advanceUntil(second, Duration.ofSeconds(5)).orElseThrow();
+        session.close();
+        assertThat(time.advanceUntil(first, Duration.ofSeconds(5))).isEmpty();
+        advance();
+        assertThat(dialogs.current(player)).isEmpty();
+    }
+
+    @Test
+    void cancelledReadEndsWithoutStorageFailureMessage() {
+        when(kits.loadClaims(player.getUniqueId())).thenThrow(new java.util.concurrent.CancellationException());
+        var opening = new KitBrowserGui(ui, messages, player, kits, config, clock, 0).open(scheduler);
+        assertThat(time.advanceUntil(opening, Duration.ofSeconds(5))).isEmpty();
+        assertThat(player.nextComponentMessage()).isNull();
+    }
+
+    @Test
     void closingDuringPageLoadDoesNotReopenTheBrowser() {
         when(kits.getAvailableKits(player)).thenReturn(IntStream.range(0, 8).mapToObj(i -> kit("kit" + i)).toList());
         var session = open(0);
@@ -677,6 +697,8 @@ class KitBrowserGuiTest {
             long deadline = System.nanoTime() + Duration.ofSeconds(3).toNanos();
             while (activeBrowser.isOpen() && (dialogs.layout(player).isEmpty() || dialogs.layout(player).equals(before))) {
                 assertThat(System.nanoTime()).as("page change after %s", key).isLessThan(deadline);
+                // Dialog clicks expose no completion stage. Let the worker run before consuming another virtual tick.
+                java.util.concurrent.locks.LockSupport.parkNanos(2_000_000L);
                 time.advanceTicks(1);
             }
             advance();
