@@ -127,8 +127,9 @@ class KitsLanguageTest {
         replies.assertMessage(player, messages.key("kits.list.entry"), Arg.string("kit", "starter"),
                 Arg.text("display", Text.of(messages.key("kits.starter.title"))));
         assertThat(plain(messages.render(messages.key("kits.starter.title"), player))).isEqualTo(title);
-        new KitBrowserGui(ui, messages, player, kits, config, clock, 0).open();
+        var opening = new KitBrowserGui(ui, messages, player, kits, config, clock, 0).open(scheduler);
         var time = new TestTime(server);
+        time.advanceUntil(opening, java.time.Duration.ofSeconds(5)).orElseThrow();
         time.advanceTicks(4);
         assertThat(kits.getKit("starter").getIcon()).isEqualToIgnoringCase("GRASS_BLOCK");
         assertThat(dialogs.layout(player).orElseThrow().lines()).contains(title);

@@ -5078,6 +5078,24 @@ class KitServiceImplTest {
         }
 
         @Test
+        void snapshotUsesOneQueryAndKeepsFirstCaseInsensitiveMatchDetached() {
+            var id = UUID.randomUUID();
+            var first = KitClaimData.builder().kitName("KİT").lastClaim(100).build();
+            var second = KitClaimData.builder().kitName("kit").lastClaim(300).build();
+            when(mockQuery.list()).thenReturn(List.of(first, second));
+            var claims = service.loadClaims(id);
+            first.setLastClaim(400);
+            var kit = new KitDefinition();
+            kit.setName("kit");
+            kit.setReBuyable(true);
+            kit.setCooldown(1);
+            assertThat(claims.remaining(kit, 500)).isEqualTo(600);
+            assertThat(claims.remaining(kit, 1100)).isZero();
+            verify(mockQuery).eq(id.toString());
+            verify(mockQuery).list();
+        }
+
+        @Test
         @DisplayName("getClaimData queries with player UUID string")
         void getClaimDataQueriesCorrectly() {
             UUID playerUuid = UUID.fromString("00000000-0000-0000-0000-000000000042");

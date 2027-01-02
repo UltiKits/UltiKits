@@ -30,7 +30,6 @@ import org.yaml.snakeyaml.external.biz.base64Coder.Base64Coder;
 
 import org.jetbrains.annotations.Nullable;
 import java.io.*;
-import java.math.BigInteger;
 import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -1021,21 +1020,8 @@ public class KitServiceImpl implements KitService {
 
     @Override
     public long getRemainingCooldown(Player player, KitDefinition kit) {
-        if (kit.isOneTime()) {
-            KitClaimData claim = getClaimData(player.getUniqueId(), kit.getName());
-            return claim != null ? -1 : 0;
-        }
-
         KitClaimData claim = getClaimData(player.getUniqueId(), kit.getName());
-        if (claim == null) {
-            return 0;
-        }
-
-        // Only the final result must fit in a long. Both the duration and expiry can exceed it.
-        BigInteger remaining = BigInteger.valueOf(kit.getCooldown()).multiply(BigInteger.valueOf(1000))
-                .add(BigInteger.valueOf(claim.getLastClaim()))
-                .subtract(BigInteger.valueOf(clock.millis()));
-        return remaining.max(BigInteger.ZERO).min(BigInteger.valueOf(Long.MAX_VALUE)).longValue();
+        return ClaimSnapshot.remaining(kit, claim == null ? null : claim.getLastClaim(), clock.millis());
     }
 
     @Override
@@ -1134,13 +1120,20 @@ public class KitServiceImpl implements KitService {
 
     // --- Internal methods ---
 
-    @Nullable
-    KitClaimData getClaimData(UUID playerUuid, String kitName) {
-        List<KitClaimData> claims = claimOperator.query()
+    @Override
+    public ClaimSnapshot loadClaims(UUID playerUuid) {
+        return new ClaimSnapshot(playerClaims(playerUuid));
+    }
+
+    private List<KitClaimData> playerClaims(UUID playerUuid) {
+        return claimOperator.query()
                 .where("player_uuid").eq(playerUuid.toString())
                 .list();
+    }
 
-        return claims.stream()
+    @Nullable
+    KitClaimData getClaimData(UUID playerUuid, String kitName) {
+        return playerClaims(playerUuid).stream()
                 .filter(c -> c.getKitName().equalsIgnoreCase(kitName))
                 .findFirst()
                 .orElse(null);

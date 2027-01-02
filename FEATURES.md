@@ -150,6 +150,8 @@ The browser ignores repeat clicks until `click_cooldown_ms` has elapsed since th
 
 The browser uses component pages and plain dialogs. The editor keeps its real inventory and settles unsaved changes on close.
 
+Each list visit reads the player's claim history once on a worker thread. Details and confirmation reuse the snapshot. A failed claim refreshes it on return to details. Claim checks always read live records. A read failure logs the exception and prompts the player to retry. Opening also checks that the player is still online, alive, in the same world and authorized, and that kits remain enabled.
+
 If the kit browser stays open across `/kits reload` and the price stays the same, a level refusal shows the current level requirement and a cooldown refusal shows the time remaining under the new cooldown.
 
 | ID | Feature | Kind | How to reach | Permission | Target | Tier | Manual | Source |

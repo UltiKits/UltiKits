@@ -37,6 +37,10 @@ Before upgrading, back up `kits/` and claim data. Do not rely on old servers rea
 | `/kits delete <name>` | Delete a kit / 删除礼包 | `ultikits.kits.use` + `ultikits.kits.admin` |
 | `/kits reload` | Reload kit configurations / 重新加载配置 | `ultikits.kits.use` + `ultikits.kits.admin` |
 
+The browser loads claim history in the background when you open the list, turn a page or return to the list. Details use the same history. Claiming always checks current records. If loading fails, try `/kits` again.
+
+打开列表、翻页或返回列表时，浏览器会在后台读取领取记录。详情沿用列表的记录，领取时会重新核实。读取失败时，请重试 `/kits`。
+
 If the inventory changes during delivery, check chat after closing the result dialog. Any items that no longer fit drop at your feet for you to pick up.
 
 若发放过程中背包空间发生变化，请关闭结果窗口查看聊天提示。放不下的物品会掉在脚下，只有你能拾取。
@@ -118,6 +122,11 @@ closes is handled by the server's usual rules, as with any other inventory windo
 它们也会像其他地上的物品一样到时间消失。生物不会捡起它们，但服务器不保存这一项：区块卸载或服务器重启后，生物就可以捡起。
 管理员打开编辑器时死亡且没有开启 `keepInventory`，编辑器里属于该管理员的物品会并入普通死亡掉落，任何人都能捡起。
 关闭编辑器时仍拿在光标上的物品由服务器按原版规则处理，与其他物品界面相同，不会设为只有该玩家能捡起。
+
+If a player dies and respawns while a slow database is still loading `/kits`, the kit list still opens after the
+respawn. Items and payments are not affected.
+
+数据库较慢、`/kits` 还在读取时，玩家若死亡并重生，礼包列表仍会在重生后打开。物品和扣款不受影响。
 
 Reward commands run one tick after a successful claim. Unloading UltiKits before that tick cancels pending
 reward commands; the claim record, payment, and items already delivered are not rolled back.

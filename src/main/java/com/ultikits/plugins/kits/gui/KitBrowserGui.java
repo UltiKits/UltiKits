@@ -4,6 +4,8 @@ import com.ultikits.plugins.kits.config.KitsConfig;
 import com.ultikits.plugins.kits.model.KitDefinition;
 import com.ultikits.plugins.kits.model.KitPrice;
 import com.ultikits.plugins.kits.service.KitService;
+import com.ultikits.plugins.kits.service.ClaimSnapshot;
+import com.ultikits.ultitools.scheduling.Scheduler;
 import com.ultikits.plugins.kits.text.KitMessages;
 import com.ultikits.ultitools.text.Arg;
 import com.ultikits.ultitools.text.Messages;
@@ -27,11 +29,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CompletionStage;
+import java.util.function.Function;
 
 import static com.ultikits.ultitools.ui.layout.FontSize.*;
 import static com.ultikits.plugins.kits.gui.KitPanel.*;
 
 public final class KitBrowserGui {
+    private static final ConcurrentHashMap<UUID, Object> PENDING_OPENS = new ConcurrentHashMap<>();
     private final UiService ui;
     private final Messages messages;
     private final Player player;
@@ -59,20 +67,76 @@ public final class KitBrowserGui {
     record Details(int index, Offer offer, int part) {}
     record Claim(Offer offer) {}
     record ResultPage(int page) {}
-    record State(int index, Offer offer, int part, boolean confirming, List<Text> feedback, int resultPage) {
+    record State(int index, Offer offer, int part, boolean confirming, List<Text> feedback, int resultPage,
+                 ClaimSnapshot claims) {
         State(int index, Offer offer, int part, boolean confirming, List<Text> feedback) {
-            this(index, offer, part, confirming, feedback, 0);
+            this(index, offer, part, confirming, feedback, 0, new ClaimSnapshot(List.of()));
         }
         static State list(int index) { return new State(index, null, 0, false, List.of()); }
+        State withClaims(ClaimSnapshot updated) {
+            return new State(index, offer, part, confirming, feedback, resultPage, updated);
+        }
     }
 
-    public UiSession<Ack> open() {
-        return UiPage.of(State.list(page)).<Object>view(this::view).on(this::act).show(ui, player);
+    public CompletionStage<Optional<UiSession<Ack>>> open(Scheduler scheduler) {
+        return load(scheduler, true, claims -> UiPage.of(State.list(page).withClaims(claims))
+                .<Object>view(this::view).onAsync((state, action) -> navigate(scheduler, state, action))
+                .show(ui, player));
+    }
+
+    private <T> CompletionStage<Optional<T>> load(Scheduler scheduler, boolean opening, Function<ClaimSnapshot, T> display) {
+        UUID id = player.getUniqueId();
+        KitService service = kitService;
+        var entity = scheduler.entity(player);
+        var result = new CompletableFuture<Optional<T>>();
+        var read = scheduler.async().supply(() -> service.loadClaims(id));
+        Object request = new Object();
+        if (opening) {
+            PENDING_OPENS.put(id, request);
+            result.whenComplete((value, failure) -> PENDING_OPENS.remove(id, request));
+        }
+        read.whenComplete((claims, error) -> {
+            if (error instanceof CancellationException) {
+                result.complete(Optional.empty());
+                return;
+            }
+            if (error != null) System.getLogger(KitBrowserGui.class.getName())
+                    .log(System.Logger.Level.ERROR, "Could not load kit claims", error);
+            // A retired entity can drop an Executor callback without completing the page action.
+            entity.runOrElse(() -> {
+                try {
+                    result.complete(opening && PENDING_OPENS.get(id) != request
+                            ? Optional.empty() : showIfEligible(claims, error, display));
+                } catch (RuntimeException failure) {
+                    result.completeExceptionally(failure);
+                }
+            }, reason -> result.complete(Optional.empty()));
+        });
+        return result;
+    }
+
+    private <T> Optional<T> showIfEligible(ClaimSnapshot claims, Throwable error, Function<ClaimSnapshot, T> display) {
+        if (!player.isOnline() || player.isDead() || !world.equals(player.getWorld().getUID())
+                || !config.isEnabled() || !player.hasPermission("ultikits.kits.use")) return Optional.empty();
+        if (error != null) {
+            messages.send(player, label("kits.gui.load_failed"));
+            return Optional.empty();
+        }
+        return Optional.of(display.apply(claims));
+    }
+
+    CompletionStage<Optional<State>> navigate(Scheduler scheduler, State state, Object action) {
+        var next = act(state, action);
+        // An unsuccessful claim returns to details on acknowledgement. Its old preview is invalid.
+        if (next.isPresent() && (action instanceof Browse || action == Ack.ACK && !state.feedback.isEmpty())) {
+            return load(scheduler, false, next.get()::withClaims);
+        }
+        return CompletableFuture.completedFuture(next);
     }
 
     UiIntent<?> view(State state) {
         if (!state.feedback.isEmpty()) return result(state.feedback, state.resultPage);
-        if (state.offer == null) return list(state.index);
+        if (state.offer == null) return list(state.index, state.claims);
         KitDefinition kit = kitService.getKit(state.offer.id);
         if (kit == null) return result(List.of(label("kits.kit.not_found", Arg.string("kit", state.offer.id))), state.resultPage);
         if (state.confirming) return purchase(state.offer, kit);
@@ -154,7 +218,7 @@ public final class KitBrowserGui {
         if (!config.isEnabled()) return refuse(label("kits.disabled"));
         if (!player.hasPermission("ultikits.kits.use")) return refuse(label("kits.claim.no_permission"));
         if (action instanceof ResultPage(int page)) {
-            return UiPage.next(new State(state.index, state.offer, state.part, state.confirming, state.feedback, page));
+            return UiPage.next(new State(state.index, state.offer, state.part, state.confirming, state.feedback, page, state.claims));
         }
         if (action instanceof Browse(int index)) return UiPage.next(State.list(index));
         if (action == Ack.ACK && state.offer == null) return UiPage.end();
@@ -166,16 +230,16 @@ public final class KitBrowserGui {
         if (kit.getPrice() != offer.price) return refuse(label("kits.claim.price_changed"));
         if (!java.util.Objects.equals(kit.getItems(), offer.items)) return refuse(label("kits.gui.changed"));
         if (action instanceof Details(int index, Offer selected, int part)) {
-            return UiPage.next(new State(index, selected, part, false, List.of()));
+            return UiPage.next(new State(index, selected, part, false, List.of(), 0, state.claims));
         }
         if (action == Ack.ACK || Boolean.FALSE.equals(action)) {
-            return UiPage.next(new State(state.index, offer, state.part, false, List.of()));
+            return UiPage.next(new State(state.index, offer, state.part, false, List.of(), 0, state.claims));
         }
         if (state.confirming) {
             if (!Boolean.TRUE.equals(action)) return UiPage.end();
         } else {
             if (!(action instanceof Claim claim) || !claim.offer.equals(offer)) return UiPage.end();
-            if (offer.price > 0) return UiPage.next(new State(state.index, offer, state.part, true, List.of()));
+            if (offer.price > 0) return UiPage.next(new State(state.index, offer, state.part, true, List.of(), 0, state.claims));
         }
         return claim(state, kit);
     }
@@ -188,7 +252,7 @@ public final class KitBrowserGui {
     private Optional<State> claim(State state, KitDefinition kit) {
         long now = clock.millis();
         if (lastClickTime != null && now - lastClickTime < config.getClickCooldownMs()) {
-            return UiPage.next(new State(state.index, state.offer, state.part, false, List.of()));
+            return UiPage.next(new State(state.index, state.offer, state.part, false, List.of(), 0, state.claims));
         }
         lastClickTime = now;
         var result = kitService.claimKit(player, state.offer.id);
@@ -204,7 +268,7 @@ public final class KitBrowserGui {
         return UiPage.next(new State(state.index, success ? null : state.offer, state.part, false, feedback));
     }
 
-    private Layout<Object> list(int requested) {
+    private Layout<Object> list(int requested, ClaimSnapshot claims) {
         int size = Math.min(8, config.getKitsPerPage());
         var kits = kitService.getAvailableKits(player);
         int pages = Math.max(1, Math.ceilDiv(kits.size(), size));
@@ -228,7 +292,7 @@ public final class KitBrowserGui {
             var offer = new Offer(kit.getName(), kit.getPrice(), kit.getItems());
             var action = new Details(index, offer, 0);
             var name = KitMessages.name(messages, kit, false);
-            var status = status(kit);
+            var status = status(kit, claims);
             var summary = label("kits.gui.summary", Arg.text("kit", name), Arg.text("price", price(offer)),
                     Arg.text("status", status.text));
             Text plainName = clean(name);
@@ -344,7 +408,7 @@ public final class KitBrowserGui {
         Text title = clean(label("kits.gui.title"));
         Text name = KitMessages.name(messages, kit, false);
         Text cost = price(state.offer);
-        var status = status(kit);
+        var status = status(kit, state.claims);
         Text stateLine = label("kits.gui.status_line", Arg.text("status", status.text));
         var body = new ArrayList<>(requirements);
         body.add(new Entry(cooldown, null));
@@ -452,7 +516,7 @@ public final class KitBrowserGui {
 
     private record Status(Text text, Tone tone) {}
 
-    private Status status(KitDefinition kit) {
+    private Status status(KitDefinition kit, ClaimSnapshot claims) {
         if (kit.hasLevelRequirement() && player.getLevel() < kit.getLevelRequired()) {
             return new Status(label("kits.status.level_too_low"), Tone.DANGER);
         }
@@ -464,7 +528,7 @@ public final class KitBrowserGui {
                 return new Status(label("kits.status.insufficient_funds"), Tone.DANGER);
             }
         }
-        long remaining = kitService.getRemainingCooldown(player, kit);
+        long remaining = claims.remaining(kit, clock.millis());
         if (remaining < 0) {
             return new Status(label("kits.status.claimed"), Tone.DANGER);
         }
