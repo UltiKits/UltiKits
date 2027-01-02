@@ -37,6 +37,10 @@ Before upgrading, back up `kits/` and claim data. Do not rely on old servers rea
 | `/kits delete <name>` | Delete a kit / 删除礼包 | `ultikits.kits.use` + `ultikits.kits.admin` |
 | `/kits reload` | Reload kit configurations / 重新加载配置 | `ultikits.kits.use` + `ultikits.kits.admin` |
 
+The browser loads claim history in the background when you open the list, turn a page or return to the list. Details use the same history. Claiming always checks current records. If loading fails, try `/kits` again.
+
+打开列表、翻页或返回列表时，浏览器会在后台读取领取记录。详情沿用列表的记录，领取时会重新核实。读取失败时，请重试 `/kits`。
+
 If the inventory changes during delivery, check chat after closing the result dialog. Any items that no longer fit drop at your feet for you to pick up.
 
 若发放过程中背包空间发生变化，请关闭结果窗口查看聊天提示。放不下的物品会掉在脚下，只有你能拾取。

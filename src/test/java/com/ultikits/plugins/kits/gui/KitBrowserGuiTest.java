@@ -4,6 +4,8 @@ import com.ultikits.plugins.kits.UltiKits;
 import com.ultikits.plugins.kits.config.KitsConfig;
 import com.ultikits.plugins.kits.model.KitDefinition;
 import com.ultikits.plugins.kits.service.KitService;
+import com.ultikits.plugins.kits.service.ClaimSnapshot;
+import com.ultikits.plugins.kits.entity.KitClaimData;
 import com.ultikits.ultitools.annotations.Autowired;
 import com.ultikits.ultitools.scheduling.Scheduler;
 import com.ultikits.ultitools.testkit.UltiToolsTest;
@@ -86,6 +88,7 @@ class KitBrowserGuiTest {
     private ServerMock server;
     private Economy economy;
     private TestDialogs dialogs;
+    private UiSession<Ack> activeBrowser;
 
     @ConfigureTestBeans
     static void controlClaimOutcomesAndWallClock(BeanOverrides beans) {
@@ -107,6 +110,7 @@ class KitBrowserGuiTest {
         core.getConfig().set("fallback-language", "en");
         config.setEnabled(true);
         reset(kits);
+        when(kits.loadClaims(player.getUniqueId())).thenReturn(new ClaimSnapshot(List.of()));
         ((BrowserClock) clock).now = 0;
         EconomyUtils.reset();
     }
@@ -163,7 +167,9 @@ class KitBrowserGuiTest {
             economy(affordable);
         }
         when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
-        when(kits.getRemainingCooldown(player, kit)).thenReturn(cooldown);
+        kit.setReBuyable(cooldown >= 0);
+        if (cooldown != 0) when(kits.loadClaims(player.getUniqueId())).thenReturn(new ClaimSnapshot(
+                List.of(KitClaimData.builder().kitName("FIRST").lastClaim(cooldown).build())));
         when(kits.formatCooldown(cooldown, player)).thenReturn(Component.text("1s"));
         open(0);
         click("kit-first");
@@ -202,7 +208,8 @@ class KitBrowserGuiTest {
         displayed.setReBuyable(true);
         displayed.setCooldown(60);
         when(kits.getAvailableKits(player)).thenReturn(List.of(displayed));
-        when(kits.getRemainingCooldown(player, displayed)).thenReturn(10000L);
+        when(kits.loadClaims(player.getUniqueId())).thenReturn(new ClaimSnapshot(
+                List.of(KitClaimData.builder().kitName("first").lastClaim(-50000L).build())));
         when(kits.formatCooldown(10000L, player)).thenReturn(Component.text("10s"));
         open(0);
 
@@ -531,7 +538,7 @@ class KitBrowserGuiTest {
         UiPage.of(KitBrowserGui.State.list(0)).<Object>view(state -> {
             var intent = browser.view(state);
             return intent instanceof Layout<?> layout ? layout.fallback() : intent;
-        }).on(browser::act).show(ui, player);
+        }).onAsync((state, action) -> browser.navigate(scheduler, state, action)).show(ui, player);
         advance();
         var offer = new KitBrowserGui.Offer("first", 10, "");
         answer(new KitBrowserGui.Details(0, offer, 0));
@@ -539,6 +546,8 @@ class KitBrowserGuiTest {
         answer(new KitBrowserGui.Claim(offer));
         assertThat(dialogs.current(player).orElseThrow().body()).contains("first", "Price: 10.0");
         answer(false);
+        verify(kits, never()).getRemainingCooldown(any(), any());
+        verify(kits, never()).loadClaims(any());
         answer(new KitBrowserGui.Claim(offer));
         verify(kits, never()).claimKit(any(), any());
         answer(true);
@@ -563,9 +572,93 @@ class KitBrowserGuiTest {
         verify(kits).claimKit(player, kit.getName());
     }
 
+    @Test
+    void browsingNeverQueriesIndividualCooldowns() {
+        when(kits.getAvailableKits(player)).thenReturn(List.of(kit("first"), kit("second")));
+        open(0);
+        click("kit-first");
+        verify(kits).loadClaims(player.getUniqueId());
+        click("back-first");
+        verify(kits, times(2)).loadClaims(player.getUniqueId());
+        verify(kits, never()).getRemainingCooldown(any(), any());
+    }
+
+    @Test
+    void readsOffThreadAndRefreshesDetailsAfterRefusal() {
+        var kit = kit("first");
+        when(kits.getAvailableKits(player)).thenReturn(List.of(kit));
+        var caller = Thread.currentThread();
+        var updated = new ClaimSnapshot(List.of(KitClaimData.builder().kitName("FIRST").build()));
+        when(kits.loadClaims(player.getUniqueId())).thenAnswer(call -> {
+            assertThat(Thread.currentThread()).isNotSameAs(caller);
+            return new ClaimSnapshot(List.of());
+        }).thenReturn(updated);
+        when(kits.claimKit(player, "first")).thenReturn(KitService.ClaimResult.ALREADY_CLAIMED);
+        open(0);
+        click("kit-first");
+        assertThat(lines()).contains("Status: Available");
+        click("claim-first");
+        click("ack");
+        assertThat(lines()).contains("Status: Claimed");
+        verify(kits, times(2)).loadClaims(player.getUniqueId());
+    }
+
+    @Test
+    void failedReadReportsFailureWithoutOpening() {
+        when(kits.loadClaims(player.getUniqueId())).thenThrow(new IllegalStateException("storage offline"));
+        var opening = new KitBrowserGui(ui, messages, player, kits, config, clock, 0).open(scheduler);
+        assertThat(time.advanceUntil(opening, Duration.ofSeconds(5))).isEmpty();
+        new MessageAssertions(messages).assertMessage(player, messages.key("kits.gui.load_failed"));
+        assertThat(dialogs.current(player)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"permission", "dead", "disabled", "world", "offline"})
+    void rechecksBeforeOpening(String reason) {
+        var opening = new KitBrowserGui(ui, messages, player, kits, config, clock, 0).open(scheduler);
+        switch (reason) {
+            case "permission" -> player.setOp(false);
+            case "offline" -> player.disconnect();
+            case "dead" -> player.setHealth(0);
+            case "disabled" -> config.setEnabled(false);
+            case "world" -> player.teleport(server.addSimpleWorld("other").getSpawnLocation());
+        }
+        assertThat(time.advanceUntil(opening, Duration.ofSeconds(5))).isEmpty();
+        assertThat(dialogs.current(player)).isEmpty();
+    }
+
+    @Test
+    void closingDuringPageLoadDoesNotReopenTheBrowser() {
+        when(kits.getAvailableKits(player)).thenReturn(IntStream.range(0, 8).mapToObj(i -> kit("kit" + i)).toList());
+        var session = open(0);
+        var started = new java.util.concurrent.CompletableFuture<Void>();
+        var release = new java.util.concurrent.CompletableFuture<Void>();
+        var finished = new java.util.concurrent.CompletableFuture<Void>();
+        when(kits.loadClaims(player.getUniqueId())).thenAnswer(call -> {
+            started.complete(null);
+            release.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            finished.complete(null);
+            return new ClaimSnapshot(List.of());
+        });
+        try {
+            dialogs.clickKey(player, pager());
+            time.advanceUntil(started, Duration.ofSeconds(3));
+            session.close();
+        } finally {
+            release.complete(null);
+        }
+        time.advanceUntil(finished, Duration.ofSeconds(3));
+        advance();
+        assertThat(session.isOpen()).isFalse();
+        assertThat(dialogs.current(player)).isEmpty();
+        verify(kits, times(2)).loadClaims(player.getUniqueId());
+    }
+
     private UiSession<Ack> open(int page) {
         for (var k : kits.getAvailableKits(player)) when(kits.getKit(k.getName())).thenReturn(k);
-        var session = new KitBrowserGui(ui, messages, player, kits, config, clock, page).open();
+        var pending = new KitBrowserGui(ui, messages, player, kits, config, clock, page).open(scheduler).toCompletableFuture();
+        var session = time.advanceUntil(pending, Duration.ofSeconds(5)).orElseThrow();
+        activeBrowser = session;
         advance();
         assertThat(session.isOpen()).isTrue();
         return session;
@@ -577,8 +670,17 @@ class KitBrowserGuiTest {
     }
 
     private void click(String key) {
+        var before = dialogs.layout(player);
         dialogs.clickKey(player, key);
         advance();
+        if (key.startsWith("pager.") || key.startsWith("back-") || key.equals("ack")) {
+            long deadline = System.nanoTime() + Duration.ofSeconds(3).toNanos();
+            while (activeBrowser.isOpen() && (dialogs.layout(player).isEmpty() || dialogs.layout(player).equals(before))) {
+                assertThat(System.nanoTime()).as("page change after %s", key).isLessThan(deadline);
+                time.advanceTicks(1);
+            }
+            advance();
+        }
     }
 
     private void answer(Object value) {
@@ -639,6 +741,8 @@ class KitBrowserGuiTest {
         assertThat(messages.render(prompt.options().getFirst().label(), player)).isEqualTo(Component.text("Cancel"));
         assertThat(dialogs.current(player).orElseThrow().body()).contains("W".repeat(181), "Price: 10.0");
         answer(false);
+        verify(kits, never()).getRemainingCooldown(any(), any());
+        verify(kits).loadClaims(player.getUniqueId());
         assertThat(hasKey("claim-first")).isTrue();
         verify(kits, never()).claimKit(any(), any());
         click("claim-first");

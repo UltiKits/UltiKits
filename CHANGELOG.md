@@ -5,6 +5,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 本文件记录本项目的所有重要更改，格式基于 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)。
 
+## [5.1.2] - 2027-01-02
+
+### Fixed
+
+- Opening or paging through `/kits` now loads claim history once per list page in the background. Details and payment confirmation reuse that page's history. If loading fails, the player gets a retry message and the server logs the error.
+
+### 修复
+
+- 打开或翻看 `/kits` 时，每个列表页只在后台读取一次领取记录。详情和付款确认沿用该页的记录。读取失败时，玩家会收到重试提示，服务器会记录异常。
+
 ## [5.1.1] - 2027-01-01
 
 ### Fixed

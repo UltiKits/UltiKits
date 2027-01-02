@@ -10,6 +10,7 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Service for managing gift package (kit) system.
@@ -198,6 +199,9 @@ public interface KitService {
     ClaimResult claimKit(Player player, String kitName);
 
     long getRemainingCooldown(Player player, KitDefinition kit);
+
+    /** Blocking read for display only. Call on a worker thread. */
+    ClaimSnapshot loadClaims(UUID playerUuid);
 
     String formatCooldown(long millis);
 
